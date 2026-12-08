@@ -1,0 +1,6 @@
+{
+  "uuid": "workflow-tracker@erlonl",
+  "name": "Workflow Tracker",
+  "description": "Appends the focused application ID to ~/.local/share/workflow-tracker/focus/focus.jsonl. Reads app IDs only, never window titles.",
+  "shell-version": ["46"]
+}
