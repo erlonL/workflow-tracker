@@ -12,7 +12,6 @@ CREATE TABLE git_commands (
     id            INTEGER PRIMARY KEY,
     sid           TEXT    NOT NULL,
     repo_path     TEXT    NOT NULL,
-    cwd           TEXT    NOT NULL,
     argv_redacted TEXT    NOT NULL, -- JSON array of strings
     cmd_name      TEXT    NOT NULL,
     started_at    INTEGER NOT NULL,

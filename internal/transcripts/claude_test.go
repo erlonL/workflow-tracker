@@ -212,3 +212,25 @@ func TestProject(t *testing.T) {
 		})
 	}
 }
+
+func TestFirstCWD(t *testing.T) {
+	for _, f := range []string{"session-with-subagents.jsonl", "session-with-subagents/subagents/agent-a0878190fcb3d312d.jsonl"} {
+		got, err := FirstCWD(filepath.Join("testdata", "claude", f))
+		if err != nil || got != "/home/user/example-project" {
+			t.Errorf("%s: FirstCWD = %q, %v", f, got, err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "x.jsonl")
+	if err := os.WriteFile(path, []byte("{\"type\":\"mode\"}\nnot json\n{\"cwd\":\"/a\"}\n{\"cwd\":\"/b\"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := FirstCWD(path); err != nil || got != "/a" {
+		t.Errorf("FirstCWD = %q, %v, want /a", got, err)
+	}
+	if err := os.WriteFile(path, []byte("{\"type\":\"mode\"}\n{\"cwd\":\"/a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := FirstCWD(path); err != nil || got != "" {
+		t.Errorf("FirstCWD on partial file = %q, %v, want empty", got, err)
+	}
+}

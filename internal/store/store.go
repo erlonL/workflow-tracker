@@ -39,7 +39,6 @@ type GitCommand struct {
 	ID           int64
 	SID          string
 	RepoPath     string
-	Cwd          string
 	ArgvRedacted []string
 	CmdName      string
 	StartedAt    time.Time
@@ -165,32 +164,82 @@ func decPtr(n sql.NullInt64) *time.Time {
 
 // InsertFocusEvent inserts e and returns its ID.
 func (s *Store) InsertFocusEvent(e FocusEvent) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO focus_events (observed_at, kind, app_id) VALUES (?, ?, ?)`,
-		enc(e.ObservedAt), e.Kind, e.AppID)
+	res, err := s.db.Exec(insertFocusSQL, enc(e.ObservedAt), e.Kind, e.AppID)
 	if err != nil {
 		return 0, err
 	}
 	return res.LastInsertId()
 }
 
+// InsertFocusEvents inserts evs in one transaction.
+func (s *Store) InsertFocusEvents(evs []FocusEvent) error {
+	return s.inTx(func(tx *sql.Tx) error {
+		for _, e := range evs {
+			if _, err := tx.Exec(insertFocusSQL, enc(e.ObservedAt), e.Kind, e.AppID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // InsertGitCommand inserts c and returns its ID.
 func (s *Store) InsertGitCommand(c GitCommand) (int64, error) {
+	args, err := gitCommandArgs(c)
+	if err != nil {
+		return 0, err
+	}
+	res, err := s.db.Exec(insertGitSQL, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// InsertGitCommands inserts cmds in one transaction.
+func (s *Store) InsertGitCommands(cmds []GitCommand) error {
+	return s.inTx(func(tx *sql.Tx) error {
+		for _, c := range cmds {
+			args, err := gitCommandArgs(c)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(insertGitSQL, args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+const insertFocusSQL = `INSERT INTO focus_events (observed_at, kind, app_id) VALUES (?, ?, ?)`
+
+const insertGitSQL = `INSERT INTO git_commands
+	(sid, repo_path, argv_redacted, cmd_name, started_at, ended_at, exit_code)
+	VALUES (?, ?, ?, ?, ?, ?, ?)`
+
+func gitCommandArgs(c GitCommand) ([]any, error) {
 	argv := c.ArgvRedacted
 	if argv == nil {
 		argv = []string{}
 	}
 	argvJSON, err := json.Marshal(argv)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	res, err := s.db.Exec(`INSERT INTO git_commands
-		(sid, repo_path, cwd, argv_redacted, cmd_name, started_at, ended_at, exit_code)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.SID, c.RepoPath, c.Cwd, string(argvJSON), c.CmdName, enc(c.StartedAt), encPtr(c.EndedAt), c.ExitCode)
+	return []any{c.SID, c.RepoPath, string(argvJSON), c.CmdName, enc(c.StartedAt), encPtr(c.EndedAt), c.ExitCode}, nil
+}
+
+func (s *Store) inTx(fn func(*sql.Tx) error) error {
+	tx, err := s.db.Begin()
 	if err != nil {
-		return 0, err
+		return err
 	}
-	return res.LastInsertId()
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // UpsertTranscriptFile inserts f, or replaces the row with the same SourcePath, and returns its ID.
@@ -213,19 +262,46 @@ func (s *Store) UpsertTranscriptFile(f TranscriptFile) (int64, error) {
 
 // TranscriptFileBySourcePath returns the row for sourcePath; ok is false if there is none.
 func (s *Store) TranscriptFileBySourcePath(sourcePath string) (f TranscriptFile, ok bool, err error) {
-	var mtime, copied int64
-	var missing sql.NullInt64
-	err = s.db.QueryRow(`SELECT id, tool, source_path, archive_path, size, mtime, copied_at, source_missing_since
-		FROM transcript_files WHERE source_path = ?`, sourcePath).
-		Scan(&f.ID, &f.Tool, &f.SourcePath, &f.ArchivePath, &f.Size, &mtime, &copied, &missing)
+	f, err = scanTranscriptFile(s.db.QueryRow(transcriptFileSelect+` WHERE source_path = ?`, sourcePath))
 	if errors.Is(err, sql.ErrNoRows) {
 		return TranscriptFile{}, false, nil
 	}
 	if err != nil {
 		return TranscriptFile{}, false, err
 	}
-	f.Mtime, f.CopiedAt, f.SourceMissingSince = dec(mtime), dec(copied), decPtr(missing)
 	return f, true, nil
+}
+
+// TranscriptFiles returns every transcript_files row, ordered by ID.
+func (s *Store) TranscriptFiles() ([]TranscriptFile, error) {
+	rows, err := s.db.Query(transcriptFileSelect + ` ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TranscriptFile
+	for rows.Next() {
+		f, err := scanTranscriptFile(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+const transcriptFileSelect = `SELECT id, tool, source_path, archive_path, size, mtime, copied_at, source_missing_since
+	FROM transcript_files`
+
+func scanTranscriptFile(row interface{ Scan(...any) error }) (TranscriptFile, error) {
+	var f TranscriptFile
+	var mtime, copied int64
+	var missing sql.NullInt64
+	if err := row.Scan(&f.ID, &f.Tool, &f.SourcePath, &f.ArchivePath, &f.Size, &mtime, &copied, &missing); err != nil {
+		return TranscriptFile{}, err
+	}
+	f.Mtime, f.CopiedAt, f.SourceMissingSince = dec(mtime), dec(copied), decPtr(missing)
+	return f, nil
 }
 
 // InsertSyncRun inserts r and returns its ID.
@@ -280,7 +356,7 @@ func (s *Store) FocusEvents(since, until time.Time) ([]FocusEvent, error) {
 
 // GitCommands returns git commands with since <= started_at < until, oldest first.
 func (s *Store) GitCommands(since, until time.Time) ([]GitCommand, error) {
-	rows, err := s.db.Query(`SELECT id, sid, repo_path, cwd, argv_redacted, cmd_name, started_at, ended_at, exit_code
+	rows, err := s.db.Query(`SELECT id, sid, repo_path, argv_redacted, cmd_name, started_at, ended_at, exit_code
 		FROM git_commands WHERE started_at >= ? AND started_at < ? ORDER BY started_at, id`, enc(since), enc(until))
 	if err != nil {
 		return nil, err
@@ -292,7 +368,7 @@ func (s *Store) GitCommands(since, until time.Time) ([]GitCommand, error) {
 		var argv string
 		var started int64
 		var ended, exit sql.NullInt64
-		if err := rows.Scan(&c.ID, &c.SID, &c.RepoPath, &c.Cwd, &argv, &c.CmdName, &started, &ended, &exit); err != nil {
+		if err := rows.Scan(&c.ID, &c.SID, &c.RepoPath, &argv, &c.CmdName, &started, &ended, &exit); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(argv), &c.ArgvRedacted); err != nil {

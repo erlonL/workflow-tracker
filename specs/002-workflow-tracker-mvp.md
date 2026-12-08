@@ -84,7 +84,7 @@ All data lives under `~/.local/share/workflow-tracker/` (`tracker.db`, `focus/`,
 `sync` takes a lock so that two runs never overlap. It then:
 
 1. Renames `focus.jsonl` and `events.jsonl` to timestamped files, so writers start new files.
-2. Ingests files renamed in an earlier run, so a writer that opened a file just before the rename has finished. For Trace2, it joins each top-level command's `start`, `def_repo`, `cmd_name`, and `exit` events by session ID, keeps commands whose repository (or working directory) is under the root, redacts their arguments, and drops everything else. Ingested files are deleted.
+2. Ingests files renamed in an earlier run, so a writer that opened a file just before the rename has finished. For Trace2, it joins each top-level command's `start`, `def_repo`, `cmd_name`, and `exit` events by session ID, keeps commands whose repository worktree (`def_repo`) is under the root, redacts their arguments, and drops everything else. Trace2 records no working directory (V3), so commands outside a repository are dropped. Ingested files are deleted.
 3. Copies changed transcripts.
 4. Records the sync time.
 
@@ -177,7 +177,7 @@ SQLite at `tracker.db`, WAL mode, schema version in `PRAGMA user_version`. `sync
 | Table | Columns |
 | --- | --- |
 | `focus_events` | `id`, `observed_at`, `kind` (`start`, `focus`, `heartbeat`, `stop`), `app_id` (nullable) |
-| `git_commands` | `id`, `sid`, `repo_path`, `cwd`, `argv_redacted` (JSON), `cmd_name`, `started_at`, `ended_at`, `exit_code` (both nullable if the exit event was never seen) |
+| `git_commands` | `id`, `sid`, `repo_path`, `argv_redacted` (JSON), `cmd_name`, `started_at`, `ended_at`, `exit_code` (both nullable if the exit event was never seen) |
 | `transcript_files` | `id`, `tool`, `source_path`, `archive_path`, `size`, `mtime`, `copied_at`, `source_missing_since` |
 | `sync_runs` | `id`, `started_at`, `ended_at`, `error` |
 

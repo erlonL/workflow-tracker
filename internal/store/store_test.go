@@ -135,11 +135,11 @@ func TestFocusEventsRoundTripAndRange(t *testing.T) {
 func TestGitCommandsRoundTripAndRange(t *testing.T) {
 	s, _ := openRW(t)
 	in := []GitCommand{
-		{SID: "a", RepoPath: "/r", Cwd: "/r", ArgvRedacted: []string{"git", "status"}, CmdName: "status",
+		{SID: "a", RepoPath: "/r", ArgvRedacted: []string{"git", "status"}, CmdName: "status",
 			StartedAt: t0, EndedAt: ptr(t0.Add(time.Second)), ExitCode: ptr(0)},
-		{SID: "b", RepoPath: "/r", Cwd: "/r/sub", ArgvRedacted: []string{"git", "push"}, CmdName: "push",
+		{SID: "b", RepoPath: "/r", ArgvRedacted: []string{"git", "push"}, CmdName: "push",
 			StartedAt: t0.Add(time.Minute)},
-		{SID: "c", RepoPath: "/r", Cwd: "/r", ArgvRedacted: []string{"git", "log"}, CmdName: "log",
+		{SID: "c", RepoPath: "/r", ArgvRedacted: []string{"git", "log"}, CmdName: "log",
 			StartedAt: t0.Add(2 * time.Minute), EndedAt: ptr(t0.Add(3 * time.Minute)), ExitCode: ptr(128)},
 	}
 	for i := range in {
@@ -214,5 +214,50 @@ func TestSyncRunsLatest(t *testing.T) {
 	got, ok, err := s.LatestSyncRun()
 	if err != nil || !ok || !reflect.DeepEqual(got, runs[1]) {
 		t.Fatalf("LatestSyncRun = %+v ok=%v err=%v, want %+v", got, ok, err, runs[1])
+	}
+}
+
+func TestBatchInserts(t *testing.T) {
+	s, _ := openRW(t)
+	if err := s.InsertFocusEvents([]FocusEvent{
+		{ObservedAt: t0, Kind: "start"},
+		{ObservedAt: t0.Add(time.Second), Kind: "focus", AppID: ptr("a")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if evs, err := s.FocusEvents(t0, t0.Add(time.Minute)); err != nil || len(evs) != 2 {
+		t.Fatalf("focus events = %d, %v", len(evs), err)
+	}
+	// A failing row rolls back the whole batch.
+	if err := s.InsertFocusEvents([]FocusEvent{
+		{ObservedAt: t0.Add(2 * time.Second), Kind: "stop"},
+		{ObservedAt: t0.Add(3 * time.Second), Kind: "bogus"},
+	}); err == nil {
+		t.Fatal("insert with invalid kind succeeded")
+	}
+	if evs, _ := s.FocusEvents(t0, t0.Add(time.Minute)); len(evs) != 2 {
+		t.Errorf("after rollback: %d focus events, want 2", len(evs))
+	}
+	if err := s.InsertGitCommands([]GitCommand{
+		{SID: "a", RepoPath: "/r", ArgvRedacted: []string{"git"}, CmdName: "x", StartedAt: t0},
+		{SID: "b", RepoPath: "/r", CmdName: "y", StartedAt: t0.Add(time.Second)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if cmds, err := s.GitCommands(t0, t0.Add(time.Minute)); err != nil || len(cmds) != 2 {
+		t.Fatalf("git commands = %d, %v", len(cmds), err)
+	}
+}
+
+func TestTranscriptFilesList(t *testing.T) {
+	s, _ := openRW(t)
+	for _, p := range []string{"/a", "/b"} {
+		if _, err := s.UpsertTranscriptFile(TranscriptFile{Tool: "claude", SourcePath: p, ArchivePath: p, Mtime: t0, CopiedAt: t0}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fs, err := s.TranscriptFiles()
+	if err != nil || len(fs) != 2 || fs[0].SourcePath != "/a" || fs[1].SourcePath != "/b" {
+		t.Fatalf("TranscriptFiles = %+v, %v", fs, err)
 	}
 }

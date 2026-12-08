@@ -134,6 +134,33 @@ func ParseFile(path string) (Session, error) {
 	return s, nil
 }
 
+// FirstCWD returns the first non-empty .cwd in a transcript file (main or
+// subagent), or "" if no line has one yet. Unparseable lines are skipped, so a
+// file that is mid-append still gives an answer.
+func FirstCWD(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(f, 1<<20)
+	for {
+		raw, rerr := r.ReadBytes('\n')
+		if rerr != nil && rerr != io.EOF {
+			return "", rerr
+		}
+		var l struct {
+			CWD string `json:"cwd"`
+		}
+		if json.Unmarshal(raw, &l) == nil && l.CWD != "" {
+			return l.CWD, nil
+		}
+		if rerr == io.EOF {
+			return "", nil
+		}
+	}
+}
+
 // isUserPrompt applies the V4 user-message filter rules.
 func isUserPrompt(l *line) (bool, error) {
 	if l.Type != "user" || l.IsSidechain || l.IsMeta || l.IsCompactSummary {
