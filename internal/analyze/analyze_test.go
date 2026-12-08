@@ -1,0 +1,561 @@
+package analyze
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/erlonL/workflow-tracker/internal/config"
+	"github.com/erlonL/workflow-tracker/internal/store"
+)
+
+var update = flag.Bool("update", false, "rewrite testdata/bundle.golden")
+
+var (
+	now0     = time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	since0   = time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	oldMtime = time.Date(2026, 12, 8, 23, 0, 0, 0, time.UTC)
+)
+
+// fakeClaude records each call in $FAKE_CLAUDE_LOG/NNN.{args,cwd,stdin}. The
+// outcome is chosen by substrings of the arguments: $FAKE_FAIL exits 3,
+// $FAKE_EMPTY prints whitespace, $FAKE_SLEEP sleeps. Otherwise it prints
+// $FAKE_STDOUT (default "fake output").
+const fakeClaude = `#!/bin/sh
+dir="$FAKE_CLAUDE_LOG"
+n=$(ls "$dir" | grep -c '\.args$')
+f="$dir/$(printf %03d "$n")"
+printf '%s\0' "$@" > "$f.args"
+pwd > "$f.cwd"
+cat > "$f.stdin"
+all="$*"
+case "$all" in *"${FAKE_FAIL:-@@unset@@}"*) echo boom >&2; exit 3;; esac
+case "$all" in *"${FAKE_EMPTY:-@@unset@@}"*) printf '  \n'; exit 0;; esac
+case "$all" in *"${FAKE_SLEEP:-@@unset@@}"*) exec sleep 5;; esac
+printf '%s\n' "${FAKE_STDOUT:-fake output}"
+`
+
+type call struct {
+	args  []string
+	cwd   string
+	stdin string
+}
+
+type env struct {
+	cfg  config.Config
+	root string
+	log  string
+}
+
+func setup(t *testing.T) env {
+	t.Helper()
+	home := t.TempDir()
+	cfg := config.Config{DataDir: filepath.Join(home, "data"), CodeRoot: filepath.Join(home, "code")}
+	if err := cfg.EnsureDataDirs(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(cfg.CodeRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(home, "bin")
+	log := filepath.Join(home, "log")
+	for _, d := range []string{bin, log} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(fakeClaude), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FAKE_CLAUDE_LOG", log)
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	setNow(t, now0)
+	seed(t, cfg, nil)
+	return env{cfg: cfg, root: cfg.CodeRoot, log: log}
+}
+
+func setNow(t *testing.T, now time.Time) {
+	t.Helper()
+	old := nowFunc
+	nowFunc = func() time.Time { return now }
+	t.Cleanup(func() { nowFunc = old })
+}
+
+// seed opens the store read-write (creating it), calls fn, and closes it.
+func seed(t *testing.T, cfg config.Config, fn func(*store.Store)) {
+	t.Helper()
+	st, err := store.OpenReadWrite(cfg.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fn != nil {
+		fn(st)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (e env) calls(t *testing.T) []call {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(e.log, "*.args"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(paths)
+	var out []call
+	for _, p := range paths {
+		stem := strings.TrimSuffix(p, ".args")
+		b := read(t, p)
+		cwd := strings.TrimSpace(read(t, stem+".cwd"))
+		out = append(out, call{args: strings.Split(strings.TrimSuffix(b, "\x00"), "\x00"), cwd: cwd, stdin: read(t, stem+".stdin")})
+	}
+	return out
+}
+
+func read(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func wantArgs(addDirs []string, prompt string) []string {
+	args := []string{"-p", "--tools", "Read,Grep,Glob", "--disallowedTools", "Bash", "Edit", "Write",
+		"NotebookEdit", "WebFetch", "WebSearch", "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`}
+	for _, d := range addDirs {
+		args = append(args, "--add-dir", d)
+	}
+	return append(args, "--permission-mode", "dontAsk", "--no-session-persistence", "--output-format", "text", "--", prompt)
+}
+
+// prompt returns the last argument (after "--").
+func (c call) prompt() string { return c.args[len(c.args)-1] }
+
+func runDir(cfg config.Config, now time.Time) string {
+	return filepath.Join(cfg.ReportsDir(), now.UTC().Format(runIDLayout))
+}
+
+func readRun(t *testing.T, cfg config.Config, now time.Time) runRecord {
+	t.Helper()
+	var rec runRecord
+	if err := json.Unmarshal([]byte(read(t, filepath.Join(runDir(cfg, now), "run.json"))), &rec); err != nil {
+		t.Fatal(err)
+	}
+	return rec
+}
+
+// archive copies a testdata transcript into the archive, pointing its
+// example-project cwd at <root>/example-project, and sets its mtime.
+func (e env) archive(t *testing.T, name string, mtime time.Time) string {
+	t.Helper()
+	b := read(t, filepath.Join("..", "transcripts", "testdata", "claude", name))
+	b = strings.ReplaceAll(b, "/home/user/example-project", filepath.Join(e.root, "example-project"))
+	dst := filepath.Join(e.cfg.TranscriptsDir(), "-proj", name)
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte(b), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(dst, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	return dst
+}
+
+func (e env) git(t *testing.T, dir string, date time.Time, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	d := date.Format(time.RFC3339)
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=A", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_AUTHOR_DATE="+d,
+		"GIT_COMMITTER_NAME=A", "GIT_COMMITTER_EMAIL=a@example.com", "GIT_COMMITTER_DATE="+d)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func TestRunnerFailures(t *testing.T) {
+	e := setup(t)
+	dir := t.TempDir()
+
+	out, err := runClaude(dir, []string{"/a", "/b"}, "hello ok")
+	if err != nil || out != "fake output\n" {
+		t.Fatalf("ok run = %q, %v", out, err)
+	}
+	c := e.calls(t)[0]
+	if !reflect.DeepEqual(c.args, wantArgs([]string{"/a", "/b"}, "hello ok")) {
+		t.Errorf("args = %q", c.args)
+	}
+	if c.cwd != dir || c.stdin != "" {
+		t.Errorf("cwd = %q, stdin = %q", c.cwd, c.stdin)
+	}
+
+	t.Setenv("FAKE_FAIL", "mode-fail")
+	t.Setenv("FAKE_EMPTY", "mode-empty")
+	t.Setenv("FAKE_SLEEP", "mode-sleep")
+	if _, err := runClaude(dir, nil, "mode-fail"); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("non-zero exit: err = %v", err)
+	}
+	if _, err := runClaude(dir, nil, "mode-empty"); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Errorf("empty output: err = %v", err)
+	}
+	old := runTimeout
+	runTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { runTimeout = old })
+	start := time.Now()
+	if _, err := runClaude(dir, nil, "mode-sleep"); err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("timeout: err = %v", err)
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Errorf("timeout took %s", d)
+	}
+}
+
+func TestWindow(t *testing.T) {
+	writeRun := func(t *testing.T, cfg config.Config, id, status, until string) {
+		d := filepath.Join(cfg.ReportsDir(), id)
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(runRecord{Since: "2026-11-01T00:00:00Z", Until: until, Status: status})
+		if err := os.WriteFile(filepath.Join(d, "run.json"), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		name      string
+		prev      [][3]string // id, status, until
+		since     time.Time
+		wantSince string
+	}{
+		{"no previous run", nil, time.Time{}, "2026-12-02T12:00:00Z"},
+		{"previous ok", [][3]string{{"20261205T000000Z", "ok", "2026-12-05T00:00:00Z"}}, time.Time{}, "2026-12-05T00:00:00Z"},
+		{"newest failed ignored", [][3]string{
+			{"20261204T000000Z", "partial", "2026-12-04T00:00:00Z"},
+			{"20261206T000000Z", "failed", "2026-12-06T00:00:00Z"},
+		}, time.Time{}, "2026-12-04T00:00:00Z"},
+		{"since given", [][3]string{{"20261205T000000Z", "ok", "2026-12-05T00:00:00Z"}}, since0, "2026-12-08T00:00:00Z"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := setup(t)
+			for _, p := range c.prev {
+				writeRun(t, e.cfg, p[0], p[1], p[2])
+			}
+			if err := Run(e.cfg, Options{Since: c.since}); err != nil {
+				t.Fatal(err)
+			}
+			rec := readRun(t, e.cfg, now0)
+			if rec.Since != c.wantSince || rec.Until != "2026-12-09T12:00:00Z" || rec.Status != StatusOK {
+				t.Errorf("run.json = %+v, want since %s", rec, c.wantSince)
+			}
+		})
+	}
+}
+
+func TestEmptyWindow(t *testing.T) {
+	e := setup(t)
+	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.calls(t)); n != 0 {
+		t.Errorf("%d CLI calls, want 0", n)
+	}
+	report := read(t, filepath.Join(runDir(e.cfg, now0), "report.md"))
+	if strings.Count(report, "\n") != 1 || !strings.HasPrefix(report, "No activity") {
+		t.Errorf("report = %q", report)
+	}
+	if rec := readRun(t, e.cfg, now0); rec.Status != StatusOK || len(rec.Errors) != 0 {
+		t.Errorf("run.json = %+v", rec)
+	}
+}
+
+func retroCalls(calls []call) []call {
+	var out []call
+	for _, c := range calls {
+		if strings.HasPrefix(c.prompt(), "/retro ") {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func TestRetroSelection(t *testing.T) {
+	const long = "session-plan-continuation.jsonl" // 4 user messages
+	const longID = "9d95da1d-11b0-4c87-b033-467c9c50e349"
+	const short = "session-with-subagents.jsonl" // 2 user messages
+
+	t.Run("3 or fewer messages", func(t *testing.T) {
+		e := setup(t)
+		e.archive(t, short, oldMtime)
+		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(retroCalls(e.calls(t))); n != 0 {
+			t.Errorf("%d retro calls, want 0", n)
+		}
+		sessions := read(t, filepath.Join(runDir(e.cfg, now0), "bundle", "example-project", "sessions.md"))
+		if !strings.Contains(sessions, "user_messages=2 no retro") {
+			t.Errorf("sessions.md = %s", sessions)
+		}
+	})
+
+	t.Run("too recent", func(t *testing.T) {
+		e := setup(t)
+		e.archive(t, long, now0.Add(-time.Hour))
+		e.archive(t, short, oldMtime)
+		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(retroCalls(e.calls(t))); n != 0 {
+			t.Errorf("%d retro calls, want 0", n)
+		}
+		dir := runDir(e.cfg, now0)
+		if s := read(t, filepath.Join(dir, "bundle", "example-project", "sessions.md")); strings.Contains(s, longID) {
+			t.Errorf("pending session in sessions.md: %s", s)
+		}
+		if g := read(t, filepath.Join(dir, "bundle", "gaps.md")); !strings.Contains(g, "session "+longID) {
+			t.Errorf("gaps.md does not list the pending retro: %s", g)
+		}
+	})
+
+	t.Run("already has a retro for its size", func(t *testing.T) {
+		e := setup(t)
+		p := e.archive(t, long, oldMtime)
+		fi, _ := os.Stat(p)
+		retro := filepath.Join(e.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", longID, fi.Size()))
+		if err := os.WriteFile(retro, []byte("old retro\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(retroCalls(e.calls(t))); n != 0 {
+			t.Errorf("%d retro calls, want 0", n)
+		}
+		s := read(t, filepath.Join(runDir(e.cfg, now0), "bundle", "example-project", "sessions.md"))
+		if !strings.Contains(s, "retro "+retro) {
+			t.Errorf("sessions.md does not name %s: %s", retro, s)
+		}
+	})
+
+	t.Run("size changed", func(t *testing.T) {
+		e := setup(t)
+		p := e.archive(t, long, oldMtime)
+		fi, _ := os.Stat(p)
+		stale := filepath.Join(e.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", longID, fi.Size()-100))
+		if err := os.WriteFile(stale, []byte("old retro\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+			t.Fatal(err)
+		}
+		rc := retroCalls(e.calls(t))
+		if len(rc) != 1 {
+			t.Fatalf("%d retro calls, want 1", len(rc))
+		}
+		if want := wantArgs([]string{filepath.Dir(p)}, "/retro "+p); !reflect.DeepEqual(rc[0].args, want) {
+			t.Errorf("retro args = %q\nwant %q", rc[0].args, want)
+		}
+		retro := filepath.Join(e.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", longID, fi.Size()))
+		if got := read(t, retro); got != "fake output\n" {
+			t.Errorf("retro = %q", got)
+		}
+		if fi, _ := os.Stat(retro); fi.Mode().Perm() != 0o600 {
+			t.Errorf("retro mode = %v", fi.Mode())
+		}
+	})
+}
+
+// seedGolden builds the data folder used by the golden, partial, and citation tests.
+func (e env) seedGolden(t *testing.T) (longPath string) {
+	t.Helper()
+	repo := filepath.Join(e.root, "example-project")
+	if err := os.Mkdir(repo, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e.git(t, repo, oldMtime, "init", "-q")
+	e.git(t, repo, time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC), "commit", "-q", "--allow-empty", "-m", "before the window")
+	e.git(t, repo, time.Date(2026, 12, 8, 21, 20, 0, 0, time.UTC), "commit", "-q", "--allow-empty", "-m", "add parser")
+
+	longPath = e.archive(t, "session-plan-continuation.jsonl", oldMtime)
+	e.archive(t, "session-with-subagents.jsonl", oldMtime)
+	e.archive(t, "session-local-commands.jsonl", oldMtime) // cwd /home/user: unassigned
+	bad := filepath.Join(e.cfg.TranscriptsDir(), "-other", "bad.jsonl")
+	if err := os.MkdirAll(filepath.Dir(bad), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bad, []byte("{oops\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 8, h, m, 0, 0, time.UTC) }
+	seed(t, e.cfg, func(st *store.Store) {
+		focus := []store.FocusEvent{
+			{ObservedAt: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC), Kind: "focus", AppID: ptr("outside.window")},
+			{ObservedAt: at(21, 0), Kind: "start", AppID: ptr("org.gnome.Terminal")},
+			{ObservedAt: at(21, 5), Kind: "focus", AppID: ptr("dev.zed.Zed")},
+			{ObservedAt: at(21, 30), Kind: "heartbeat", AppID: ptr("dev.zed.Zed")},
+			{ObservedAt: at(21, 31), Kind: "stop", AppID: nil},
+			{ObservedAt: at(21, 33), Kind: "start", AppID: nil},
+		}
+		if err := st.InsertFocusEvents(focus); err != nil {
+			t.Fatal(err)
+		}
+		cmds := []store.GitCommand{
+			{SID: "1", RepoPath: repo, ArgvRedacted: []string{"git", "status"}, CmdName: "status",
+				StartedAt: at(21, 10), EndedAt: ptr(at(21, 10)), ExitCode: ptr(0)},
+			{SID: "2", RepoPath: repo, ArgvRedacted: []string{"git", "push", "https://example.com/r.git"}, CmdName: "push",
+				StartedAt: at(21, 25), EndedAt: ptr(at(21, 25)), ExitCode: ptr(1)},
+			{SID: "3", RepoPath: filepath.Join(e.root, "other"), ArgvRedacted: []string{"git", "fetch"}, CmdName: "fetch",
+				StartedAt: at(21, 40)},
+			{SID: "4", RepoPath: "/elsewhere", ArgvRedacted: []string{"git", "log"}, CmdName: "log",
+				StartedAt: at(21, 45), EndedAt: ptr(at(21, 45)), ExitCode: ptr(0)},
+		}
+		if err := st.InsertGitCommands(cmds); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.InsertSyncRun(store.SyncRun{StartedAt: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC),
+			EndedAt: time.Date(2026, 10, 1, 0, 0, 1, 0, time.UTC)}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	return longPath
+}
+
+func TestGoldenBundle(t *testing.T) {
+	e := setup(t)
+	longPath := e.seedGolden(t)
+	t.Setenv("FAKE_STDOUT", "Suggestion. Evidence: g-1, g-2, f-3 (inference), s-claude-9d95da1d-11b0-4c87-b033-467c9c50e349.")
+	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		t.Fatal(err)
+	}
+	dir := runDir(e.cfg, now0)
+
+	// Bundle contents, with temp paths and the size-dependent retro name normalized.
+	var sb strings.Builder
+	bundleDir := filepath.Join(dir, "bundle")
+	err := filepath.WalkDir(bundleDir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(bundleDir, p)
+		fmt.Fprintf(&sb, "== %s ==\n%s", rel, read(t, p))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi, _ := os.Stat(longPath)
+	got := strings.NewReplacer(e.cfg.DataDir, "$DATA", e.root, "$ROOT",
+		fmt.Sprintf("-%d.md", fi.Size()), "-$SIZE.md").Replace(sb.String())
+	golden := filepath.Join("testdata", "bundle.golden")
+	if *update {
+		if err := os.MkdirAll("testdata", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := read(t, golden); got != want {
+		t.Errorf("bundle mismatch (run with -update to see the diff via git)\ngot:\n%s", got)
+	}
+	if strings.Contains(got, "example prompt") {
+		t.Error("bundle contains transcript text")
+	}
+
+	// CLI calls: retro, sub-runs for example-project, other, unassigned, then merge.
+	calls := e.calls(t)
+	if len(calls) != 5 {
+		t.Fatalf("%d CLI calls, want 5", len(calls))
+	}
+	for _, c := range calls {
+		if c.cwd != dir || c.stdin != "" {
+			t.Errorf("cwd = %q, stdin = %q", c.cwd, c.stdin)
+		}
+	}
+	if want := wantArgs([]string{filepath.Dir(longPath)}, "/retro "+longPath); !reflect.DeepEqual(calls[0].args, want) {
+		t.Errorf("retro args = %q", calls[0].args)
+	}
+	subDirs := [][]string{
+		{filepath.Join(bundleDir, "example-project"), e.cfg.RetrosDir(), filepath.Join(e.root, "example-project"), e.cfg.TranscriptsDir()},
+		{filepath.Join(bundleDir, "other"), e.cfg.RetrosDir(), e.cfg.TranscriptsDir()}, // no such project dir
+		{filepath.Join(bundleDir, "unassigned"), e.cfg.RetrosDir(), e.cfg.TranscriptsDir()},
+	}
+	for i, dirs := range subDirs {
+		if want := wantArgs(dirs, calls[i+1].prompt()); !reflect.DeepEqual(calls[i+1].args, want) {
+			t.Errorf("sub-run %d args = %q\nwant %q", i, calls[i+1].args, want)
+		}
+		if !strings.Contains(calls[i+1].prompt(), dirs[0]) {
+			t.Errorf("sub-run %d prompt does not name its folder", i)
+		}
+	}
+	findings := filepath.Join(dir, "findings")
+	if want := wantArgs([]string{findings, bundleDir}, calls[4].prompt()); !reflect.DeepEqual(calls[4].args, want) {
+		t.Errorf("merge args = %q", calls[4].args)
+	}
+	for _, n := range []string{"example-project", "other", "unassigned"} {
+		read(t, filepath.Join(findings, n+".md"))
+	}
+
+	report := read(t, filepath.Join(dir, "report.md"))
+	if strings.Contains(report, "Unmatched citations") || strings.Contains(report, "Failed steps") {
+		t.Errorf("report = %s", report)
+	}
+	if rec := readRun(t, e.cfg, now0); rec.Status != StatusOK || len(rec.Errors) != 0 ||
+		rec.Since != "2026-12-08T00:00:00Z" || rec.Until != "2026-12-09T12:00:00Z" {
+		t.Errorf("run.json = %+v", rec)
+	}
+}
+
+func TestFailedSubrunPartial(t *testing.T) {
+	e := setup(t)
+	e.seedGolden(t)
+	t.Setenv("FAKE_FAIL", "/bundle/other")
+	if err := Run(e.cfg, Options{Since: since0}); err == nil {
+		t.Error("Run returned nil for a partial run")
+	}
+	dir := runDir(e.cfg, now0)
+	rec := readRun(t, e.cfg, now0)
+	if rec.Status != StatusPartial || len(rec.Errors) != 1 || rec.Errors[0].Step != "subrun other" {
+		t.Errorf("run.json = %+v", rec)
+	}
+	report := read(t, filepath.Join(dir, "report.md"))
+	if !strings.Contains(report, "## Failed steps\n\n- subrun other: ") {
+		t.Errorf("report does not list the failed sub-run:\n%s", report)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "findings", "other.md")); err == nil {
+		t.Error("findings written for the failed sub-run")
+	}
+}
+
+func TestCitationCheck(t *testing.T) {
+	e := setup(t)
+	e.seedGolden(t)
+	t.Setenv("FAKE_STDOUT", "Evidence: g-1, f-2, g-999, s-claude-nope, debug-3.")
+	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		t.Fatal(err)
+	}
+	report := read(t, filepath.Join(runDir(e.cfg, now0), "report.md"))
+	if !strings.HasSuffix(report, "## Unmatched citations\n\n- g-999\n- s-claude-nope\n") {
+		t.Errorf("report:\n%s", report)
+	}
+}

@@ -1,0 +1,57 @@
+== example-project/commits.md ==
+# Commits: example-project
+
+- c-499cc26 2026-12-08T21:20:00+00:00 add parser
+== example-project/git.md ==
+# Git commands: example-project
+
+- g-1 2026-12-08T21:10:00Z exit=0 status ["git","status"]
+- g-2 2026-12-08T21:25:00Z exit=1 push ["git","push","https://example.com/r.git"]
+== example-project/sessions.md ==
+# Sessions: example-project
+
+- s-claude-9d95da1d-11b0-4c87-b033-467c9c50e349 start=2026-12-08T17:40:45Z end=2026-12-08T18:06:47Z user_messages=4 retro $DATA/retros/9d95da1d-11b0-4c87-b033-467c9c50e349-$SIZE.md
+- s-claude-a5ca77a2-4ae9-4909-9dad-c45a1550aa48 start=2026-12-08T19:41:51Z end=2026-12-08T20:26:51Z user_messages=2 no retro
+== gaps.md ==
+# Gaps
+
+## Focus gaps
+
+- 2026-12-08T21:05:00Z to 2026-12-08T21:30:00Z: no focus lines for 25m0s
+- 2026-12-08T21:31:00Z to 2026-12-08T21:33:00Z: focus capture stopped
+
+## Unparsed transcripts
+
+- $DATA/transcripts/-other/bad.jsonl: line 1: invalid character 'o' looking for beginning of object key string
+
+## Pending retros (sessions left out of the sub-runs)
+
+- none
+
+## Failed retros (sessions left out of the sub-runs)
+
+- none
+
+## Sync
+
+- warning: the newest sync run started 2026-10-01T00:00:00Z, more than 30 days ago; uncopied transcripts may have been pruned
+== other/git.md ==
+# Git commands: other
+
+- g-3 2026-12-08T21:40:00Z exit=? fetch ["git","fetch"]
+== unassigned/focus.md ==
+# Focus events: unassigned
+
+- f-2 2026-12-08T21:00:00Z start org.gnome.Terminal
+- f-3 2026-12-08T21:05:00Z focus dev.zed.Zed
+- f-4 2026-12-08T21:30:00Z heartbeat dev.zed.Zed
+- f-5 2026-12-08T21:31:00Z stop none
+- f-6 2026-12-08T21:33:00Z start none
+== unassigned/git.md ==
+# Git commands: unassigned
+
+- g-4 2026-12-08T21:45:00Z exit=0 log ["git","log"]
+== unassigned/sessions.md ==
+# Sessions: unassigned
+
+- s-claude-a0b6a4f1-d86d-49b3-91e3-04656d51d6a9 start=2026-12-08T18:49:12Z end=2026-12-08T18:49:52Z user_messages=1 no retro

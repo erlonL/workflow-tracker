@@ -1,0 +1,226 @@
+package analyze
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/erlonL/workflow-tracker/internal/store"
+	"github.com/erlonL/workflow-tracker/internal/transcripts"
+)
+
+// unassigned is the bundle folder for records without a project.
+const unassigned = "unassigned"
+
+// focusGap is the longest silence between focus lines that is not a gap.
+const focusGap = 10 * time.Minute
+
+// syncStale is the age of the newest sync run that triggers a warning.
+const syncStale = 30 * 24 * time.Hour
+
+// folder holds the lines of one bundle folder's files.
+type folder struct {
+	git, commits, sessions, focus []string
+}
+
+// bundle is the exported bundle: folders by name, gaps.md lines, and the
+// record IDs it contains.
+type bundle struct {
+	folders map[string]*folder
+	gaps    []string
+	ids     map[string]bool
+}
+
+func newBundle() *bundle {
+	return &bundle{folders: map[string]*folder{unassigned: {}}, ids: map[string]bool{}}
+}
+
+func (b *bundle) folder(project string) *folder {
+	if project == "" {
+		project = unassigned
+	}
+	f := b.folders[project]
+	if f == nil {
+		f = &folder{}
+		b.folders[project] = f
+	}
+	return f
+}
+
+// names returns the folder names, projects sorted, then unassigned.
+func (b *bundle) names() []string {
+	var out []string
+	for n := range b.folders {
+		if n != unassigned {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return append(out, unassigned)
+}
+
+func ts(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// add fills the bundle. Sessions whose retro is pending or failed go to
+// gaps.md only.
+func (b *bundle) add(r *run, sessions []*session, gitCmds []store.GitCommand, focus []store.FocusEvent,
+	commits map[string][]commit, unparsed []transcripts.Unparsed) {
+	for _, c := range gitCmds {
+		project, _ := transcripts.Project(c.RepoPath, r.cfg.CodeRoot)
+		id := fmt.Sprintf("g-%d", c.ID)
+		exit := "?"
+		if c.ExitCode != nil {
+			exit = fmt.Sprint(*c.ExitCode)
+		}
+		argv, _ := json.Marshal(c.ArgvRedacted)
+		f := b.folder(project)
+		f.git = append(f.git, fmt.Sprintf("- %s %s exit=%s %s %s", id, ts(c.StartedAt), exit, c.CmdName, argv))
+		b.ids[id] = true
+	}
+	for project, cs := range commits {
+		f := b.folder(project)
+		for _, c := range cs {
+			id := "c-" + c.hash
+			f.commits = append(f.commits, fmt.Sprintf("- %s %s %s", id, c.date, c.subject))
+			b.ids[id] = true
+		}
+	}
+
+	var pending, failed []string
+	for _, s := range sessions {
+		switch s.retro {
+		case retroPending:
+			pending = append(pending, fmt.Sprintf("- session %s (%s): changed within the last 2 hours", s.ID, s.Path))
+			continue
+		case retroFailed:
+			failed = append(failed, fmt.Sprintf("- session %s (%s): %s", s.ID, s.Path, s.retroErr))
+			continue
+		}
+		id := "s-" + s.Tool + "-" + s.ID
+		retro := "no retro"
+		if s.retro == retroDone {
+			retro = "retro " + s.retroPath
+		}
+		f := b.folder(s.Project)
+		f.sessions = append(f.sessions, fmt.Sprintf("- %s start=%s end=%s user_messages=%d %s",
+			id, ts(s.Start), ts(s.End), s.UserMessages, retro))
+		b.ids[id] = true
+	}
+
+	u := b.folders[unassigned]
+	for _, e := range focus {
+		id := fmt.Sprintf("f-%d", e.ID)
+		app := "none"
+		if e.AppID != nil {
+			app = *e.AppID
+		}
+		u.focus = append(u.focus, fmt.Sprintf("- %s %s %s %s", id, ts(e.ObservedAt), e.Kind, app))
+		b.ids[id] = true
+	}
+
+	var focusGaps []string
+	for i := 1; i < len(focus); i++ {
+		prev, next := focus[i-1], focus[i]
+		switch {
+		case prev.Kind == "stop":
+			focusGaps = append(focusGaps, fmt.Sprintf("- %s to %s: focus capture stopped", ts(prev.ObservedAt), ts(next.ObservedAt)))
+		case next.ObservedAt.Sub(prev.ObservedAt) > focusGap:
+			focusGaps = append(focusGaps, fmt.Sprintf("- %s to %s: no focus lines for %s",
+				ts(prev.ObservedAt), ts(next.ObservedAt), next.ObservedAt.Sub(prev.ObservedAt).Round(time.Second)))
+		}
+	}
+	var unparsedLines []string
+	for _, u := range unparsed {
+		unparsedLines = append(unparsedLines, fmt.Sprintf("- %s: %s", u.Path, strings.Join(strings.Fields(u.Err.Error()), " ")))
+	}
+	var syncLines []string
+	last, ok, err := r.st.LatestSyncRun()
+	switch {
+	case err != nil:
+		syncLines = append(syncLines, "- warning: cannot read sync runs: "+err.Error())
+	case !ok:
+		syncLines = append(syncLines, "- warning: no sync run recorded")
+	case r.now.Sub(last.StartedAt) > syncStale:
+		syncLines = append(syncLines, fmt.Sprintf("- warning: the newest sync run started %s, more than 30 days ago; uncopied transcripts may have been pruned", ts(last.StartedAt)))
+	}
+
+	b.gaps = append(b.gaps, "# Gaps", "")
+	for _, sec := range []struct {
+		title string
+		lines []string
+	}{
+		{"Focus gaps", focusGaps},
+		{"Unparsed transcripts", unparsedLines},
+		{"Pending retros (sessions left out of the sub-runs)", pending},
+		{"Failed retros (sessions left out of the sub-runs)", failed},
+		{"Sync", syncLines},
+	} {
+		b.gaps = append(b.gaps, "## "+sec.title, "")
+		if len(sec.lines) == 0 {
+			b.gaps = append(b.gaps, "- none")
+		}
+		b.gaps = append(b.gaps, sec.lines...)
+		b.gaps = append(b.gaps, "")
+	}
+}
+
+// write writes the bundle under dir.
+func (b *bundle) write(dir string) error {
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return err
+	}
+	for _, name := range b.names() {
+		f := b.folders[name]
+		fd := filepath.Join(dir, name)
+		if err := os.Mkdir(fd, 0o700); err != nil {
+			return err
+		}
+		files := []struct {
+			file, title string
+			lines       []string
+		}{
+			{"git.md", "Git commands", f.git},
+			{"commits.md", "Commits", f.commits},
+			{"sessions.md", "Sessions", f.sessions},
+			{"focus.md", "Focus events", f.focus},
+		}
+		for _, x := range files {
+			if len(x.lines) == 0 && !(name == unassigned && x.file == "focus.md") {
+				continue
+			}
+			content := fmt.Sprintf("# %s: %s\n\n%s\n", x.title, name, strings.Join(x.lines, "\n"))
+			if err := writeFile(filepath.Join(fd, x.file), content); err != nil {
+				return err
+			}
+		}
+	}
+	return writeFile(filepath.Join(dir, "gaps.md"), strings.Join(b.gaps, "\n"))
+}
+
+// gitLog returns `git log --all` lines (short hash, committer date, subject,
+// tab-separated) for commits in [since, until]. Trace2 is turned off so the
+// call is not recorded as the author's activity.
+func gitLog(repo string, since, until time.Time) ([]string, error) {
+	cmd := exec.Command("git", "-C", repo, "log", "--all",
+		"--since="+ts(since), "--until="+ts(until), "--format=%h%x09%cI%x09%s")
+	cmd.Env = append(os.Environ(), "GIT_TRACE2_EVENT=0")
+	out, err := cmd.Output()
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			return nil, fmt.Errorf("git log: %w: %s", err, tail(string(ee.Stderr)))
+		}
+		return nil, err
+	}
+	var lines []string
+	for _, l := range strings.Split(string(out), "\n") {
+		if l != "" {
+			lines = append(lines, l)
+		}
+	}
+	return lines, nil
+}
