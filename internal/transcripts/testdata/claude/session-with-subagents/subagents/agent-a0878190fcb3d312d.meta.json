@@ -1,0 +1,12 @@
+{
+  "agentType": "general-purpose",
+  "isBuiltIn": false,
+  "description": "example subagent description",
+  "toolUseId": "toolu_012MuKycbPpF46511Vvdezgp",
+  "spawnDepth": 1,
+  "requestShape": "foreground",
+  "requestNonInteractive": true,
+  "model": "haiku",
+  "pickedEffortModel": "claude-opus-5-5",
+  "finished": true
+}
