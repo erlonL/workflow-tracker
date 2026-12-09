@@ -257,6 +257,28 @@ func TestTrace2Ingest(t *testing.T) {
 	}
 }
 
+// A sync killed after the insert commits but before the file is deleted
+// ingests the same file again on the next run.
+func TestTrace2IngestSameFileTwice(t *testing.T) {
+	e := setup(t, "/tmp/scratch")
+	writeTrace2Sample(t, e)
+	e.run(t, t1)
+	writeTrace2Sample(t, e)
+	e.run(t, t2)
+
+	cmds := gitCommands(t, e.st)
+	if len(cmds) != 11 {
+		t.Fatalf("got %d commands, want 11", len(cmds))
+	}
+	seen := map[string]bool{}
+	for _, c := range cmds {
+		if seen[c.SID] {
+			t.Errorf("duplicate sid %s", c.SID)
+		}
+		seen[c.SID] = true
+	}
+}
+
 func TestTrace2IngestNoMatch(t *testing.T) {
 	for _, root := range []string{"/srv/other", "/tmp/scratch/repo"} {
 		t.Run(root, func(t *testing.T) {

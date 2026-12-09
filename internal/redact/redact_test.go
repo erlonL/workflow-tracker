@@ -114,6 +114,78 @@ func TestArgv(t *testing.T) {
 			in:   []string{"--config-env=user.name=GIT_NAME", "--config-env", "core.editor=VIM"},
 			want: []string{"--config-env=user.name=GIT_NAME", "--config-env", "core.editor=VIM"},
 		},
+		// Rule 4: --config (git clone), both forms.
+		{
+			name: "clone config two-arg form",
+			in:   []string{"git", "clone", "--config", "http.extraHeader=Authorization: Bearer x", "https://host/r.git"},
+			want: []string{"git", "clone", "--config", "http.extraHeader=REDACTED", "https://host/r.git"},
+		},
+		{
+			name: "clone config equals form",
+			in:   []string{"git", "clone", "--config=Credential.Helper=store", "https://host/r.git"},
+			want: []string{"git", "clone", "--config=Credential.Helper=REDACTED", "https://host/r.git"},
+		},
+		{
+			name: "clone config non matching key keeps url stripping",
+			in:   []string{"git", "clone", "--config", "remote.origin.url=https://u:p@h/r", "--config=core.autocrlf=input"},
+			want: []string{"git", "clone", "--config", "remote.origin.url=https://h/r", "--config=core.autocrlf=input"},
+		},
+		// Rule 5: values set with git config.
+		{
+			name: "git config extra header value",
+			in:   []string{"git", "config", "--global", "http.https://x.extraheader", "AUTHORIZATION: bearer abc"},
+			want: []string{"git", "config", "--global", "http.https://x.extraheader", "REDACTED"},
+		},
+		{
+			name: "git config add credential helper",
+			in:   []string{"git", "config", "--add", "credential.helper", "store"},
+			want: []string{"git", "config", "--add", "credential.helper", "REDACTED"},
+		},
+		{
+			name: "git config set subcommand and case insensitive key",
+			in:   []string{"git", "config", "set", "HTTP.ExtraHeader", "token"},
+			want: []string{"git", "config", "set", "HTTP.ExtraHeader", "REDACTED"},
+		},
+		{
+			name: "git config after global options",
+			in:   []string{"/usr/bin/git", "-C", "/r", "-c", "core.pager=cat", "--git-dir=/r/.git", "config", "credential.helper", "store"},
+			want: []string{"/usr/bin/git", "-C", "/r", "-c", "core.pager=cat", "--git-dir=/r/.git", "config", "credential.helper", "REDACTED"},
+		},
+		{
+			name: "git config without program name",
+			in:   []string{"config", "http.proxy", "http://u:p@proxy:8080"},
+			want: []string{"config", "http.proxy", "REDACTED"},
+		},
+		{
+			name: "git config get without value unchanged",
+			in:   []string{"git", "config", "--get", "http.proxy"},
+			want: []string{"git", "config", "--get", "http.proxy"},
+		},
+		{
+			name: "git config non matching key unchanged",
+			in:   []string{"git", "config", "--global", "user.name", "x"},
+			want: []string{"git", "config", "--global", "user.name", "x"},
+		},
+		{
+			name: "git config file option value is not a key",
+			in:   []string{"git", "config", "--file", "http.conf", "user.name", "x"},
+			want: []string{"git", "config", "--file", "http.conf", "user.name", "x"},
+		},
+		{
+			name: "sensitive key outside git config unchanged",
+			in:   []string{"git", "log", "http.proxy", "value"},
+			want: []string{"git", "log", "http.proxy", "value"},
+		},
+		{
+			name: "config as value of a global option is not the subcommand",
+			in:   []string{"git", "-C", "config", "http.proxy", "value"},
+			want: []string{"git", "-C", "config", "http.proxy", "value"},
+		},
+		{
+			name: "config as a later argument is not the subcommand",
+			in:   []string{"git", "help", "config", "http.proxy", "value"},
+			want: []string{"git", "help", "config", "http.proxy", "value"},
+		},
 		// Edge cases: flags without values, and arguments unrelated to rules.
 		{
 			name: "trailing config flag without value",
@@ -124,6 +196,11 @@ func TestArgv(t *testing.T) {
 			name: "trailing config env flag without value",
 			in:   []string{"--config-env"},
 			want: []string{"--config-env"},
+		},
+		{
+			name: "trailing clone config flag without value",
+			in:   []string{"git", "clone", "--config"},
+			want: []string{"git", "clone", "--config"},
 		},
 		{
 			name: "empty argv",

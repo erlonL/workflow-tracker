@@ -312,7 +312,7 @@ func TestRetroSelection(t *testing.T) {
 			t.Errorf("%d retro calls, want 0", n)
 		}
 		sessions := read(t, filepath.Join(runDir(e.cfg, now0), "bundle", "example-project", "sessions.md"))
-		if !strings.Contains(sessions, "user_messages=2 no retro") {
+		if !strings.Contains(sessions, "user_messages=2 no retro (3 or fewer user messages)") {
 			t.Errorf("sessions.md = %s", sessions)
 		}
 	})
@@ -420,7 +420,7 @@ func (e env) seedGolden(t *testing.T) (longPath string) {
 			t.Fatal(err)
 		}
 		cmds := []store.GitCommand{
-			{SID: "1", RepoPath: repo, ArgvRedacted: []string{"git", "status"}, CmdName: "status",
+			{SID: "1", RepoPath: repo, ArgvRedacted: []string{"git", "commit", "-m", "wip"}, CmdName: "commit",
 				StartedAt: at(21, 10), EndedAt: ptr(at(21, 10)), ExitCode: ptr(0)},
 			{SID: "2", RepoPath: repo, ArgvRedacted: []string{"git", "push", "https://example.com/r.git"}, CmdName: "push",
 				StartedAt: at(21, 25), EndedAt: ptr(at(21, 25)), ExitCode: ptr(1)},
@@ -428,6 +428,8 @@ func (e env) seedGolden(t *testing.T) (longPath string) {
 				StartedAt: at(21, 40)},
 			{SID: "4", RepoPath: "/elsewhere", ArgvRedacted: []string{"git", "log"}, CmdName: "log",
 				StartedAt: at(21, 45), EndedAt: ptr(at(21, 45)), ExitCode: ptr(0)},
+			{SID: "5", RepoPath: repo, ArgvRedacted: []string{"git", "status"}, CmdName: "status", // omitted
+				StartedAt: at(21, 50), EndedAt: ptr(at(21, 50)), ExitCode: ptr(0)},
 		}
 		if err := st.InsertGitCommands(cmds); err != nil {
 			t.Fatal(err)
@@ -530,8 +532,8 @@ func TestFailedSubrunPartial(t *testing.T) {
 	e := setup(t)
 	e.seedGolden(t)
 	t.Setenv("FAKE_FAIL", "/bundle/other")
-	if err := Run(e.cfg, Options{Since: since0}); err == nil {
-		t.Error("Run returned nil for a partial run")
+	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		t.Errorf("Run returned %v for a partial run, want nil", err)
 	}
 	dir := runDir(e.cfg, now0)
 	rec := readRun(t, e.cfg, now0)
@@ -544,6 +546,52 @@ func TestFailedSubrunPartial(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "findings", "other.md")); err == nil {
 		t.Error("findings written for the failed sub-run")
+	}
+}
+
+// TestEmptyUnassignedSkipped checks that a bundle folder with no records gets
+// no sub-run: here there are git commands for a project but no focus events.
+func TestEmptyUnassignedSkipped(t *testing.T) {
+	e := setup(t)
+	repo := filepath.Join(e.root, "example-project")
+	if err := os.Mkdir(repo, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e.git(t, repo, oldMtime, "init", "-q")
+	at := time.Date(2026, 12, 8, 21, 10, 0, 0, time.UTC)
+	seed(t, e.cfg, func(st *store.Store) {
+		cmds := []store.GitCommand{
+			{SID: "1", RepoPath: repo, ArgvRedacted: []string{"git", "commit", "-m", "wip"}, CmdName: "commit",
+				StartedAt: at, EndedAt: ptr(at), ExitCode: ptr(0)},
+		}
+		if err := st.InsertGitCommands(cmds); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		t.Fatal(err)
+	}
+	dir := runDir(e.cfg, now0)
+	unassignedDir := filepath.Join(dir, "bundle", "unassigned")
+
+	// One sub-run for example-project, then the merge. None for unassigned.
+	calls := e.calls(t)
+	if len(calls) != 2 {
+		t.Fatalf("%d CLI calls, want 2", len(calls))
+	}
+	if !strings.Contains(calls[0].prompt(), filepath.Join(dir, "bundle", "example-project")) {
+		t.Errorf("first call is not the example-project sub-run: %q", calls[0].prompt())
+	}
+	for _, c := range calls {
+		if strings.Contains(strings.Join(c.args, "\x00"), unassignedDir) {
+			t.Errorf("CLI call names the empty unassigned folder: %q", c.args)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "findings", "unassigned.md")); err == nil {
+		t.Error("findings written for the empty unassigned folder")
+	}
+	if rec := readRun(t, e.cfg, now0); rec.Status != StatusOK || len(rec.Errors) != 0 {
+		t.Errorf("run.json = %+v", rec)
 	}
 }
 

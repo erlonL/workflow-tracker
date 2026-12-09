@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -82,7 +83,7 @@ type run struct {
 }
 
 // Run performs one analysis. It returns an error if the lock is held, the
-// store cannot be opened, or the run's status is not ok.
+// store cannot be opened, or the run's status is failed (a partial run is nil).
 func Run(cfg config.Config, opts Options) error {
 	now := nowFunc().UTC()
 	lock, err := acquireLock(filepath.Join(cfg.DataDir, "analyze.lock"))
@@ -137,17 +138,18 @@ func Run(cfg config.Config, opts Options) error {
 	if err := writeFile(filepath.Join(dir, "run.json"), string(b)+"\n"); err != nil {
 		return err
 	}
-	if status != StatusOK {
+	if status == StatusFailed {
 		return fmt.Errorf("analyze: status %s, see %s", status, filepath.Join(dir, "run.json"))
 	}
 	return nil
 }
 
-// defaultSince returns the until of the newest run (by run ID) whose status
-// is ok or partial, or until minus 7 days.
+// defaultSince returns the latest until of the runs whose status is ok or
+// partial, or until minus 7 days. The latest until, not the newest run ID,
+// keeps a backfill run (--until in the past) from rewinding the window.
 func defaultSince(reportsDir string, until time.Time) time.Time {
 	paths, _ := filepath.Glob(filepath.Join(reportsDir, "*", "run.json"))
-	sort.Sort(sort.Reverse(sort.StringSlice(paths)))
+	var latest time.Time
 	for _, p := range paths {
 		b, err := os.ReadFile(p)
 		if err != nil {
@@ -157,11 +159,14 @@ func defaultSince(reportsDir string, until time.Time) time.Time {
 		if json.Unmarshal(b, &rec) != nil || (rec.Status != StatusOK && rec.Status != StatusPartial) {
 			continue
 		}
-		if t, err := time.Parse(time.RFC3339, rec.Until); err == nil {
-			return t.UTC()
+		if t, err := time.Parse(time.RFC3339, rec.Until); err == nil && t.After(latest) {
+			latest = t.UTC()
 		}
 	}
-	return until.AddDate(0, 0, -7)
+	if latest.IsZero() {
+		return until.AddDate(0, 0, -7)
+	}
+	return latest
 }
 
 func (r *run) fail(step string, err error) {
@@ -192,7 +197,7 @@ func (r *run) do() (string, error) {
 	indexed, unparsed := transcripts.Index(r.cfg.TranscriptsDir(), r.cfg.CodeRoot)
 	var sessions []*session
 	for _, s := range indexed {
-		if !s.End.Before(r.since) && s.Start.Before(r.until) {
+		if (!s.End.Before(r.since) && s.Start.Before(r.until)) || r.retryRetro(s) {
 			sessions = append(sessions, &session{IndexedSession: s})
 		}
 	}
@@ -229,8 +234,13 @@ func (r *run) do() (string, error) {
 	if err := os.Mkdir(findingsDir, 0o700); err != nil {
 		return "", err
 	}
-	var findings int
+	var findings, withRecords int
+	var failedSubruns []string
 	for _, name := range b.names() {
+		if b.folders[name].empty() {
+			continue
+		}
+		withRecords++
 		folder := filepath.Join(bundleDir, name)
 		project := "none"
 		addDirs := []string{folder, r.cfg.RetrosDir()}
@@ -248,6 +258,7 @@ func (r *run) do() (string, error) {
 		out, err := runClaude(r.dir, addDirs, prompt)
 		if err != nil {
 			r.fail("subrun "+name, err)
+			failedSubruns = append(failedSubruns, fmt.Sprintf("- sub-run %s: %s", name, strings.Join(strings.Fields(err.Error()), " ")))
 			continue
 		}
 		if err := writeFile(filepath.Join(findingsDir, name+".md"), out); err != nil {
@@ -256,10 +267,20 @@ func (r *run) do() (string, error) {
 		findings++
 	}
 
+	if len(failedSubruns) > 0 {
+		lines := append([]string{"## Failed sub-runs (folders without findings)", ""}, failedSubruns...)
+		if err := appendFile(filepath.Join(bundleDir, "gaps.md"), strings.Join(lines, "\n")+"\n"); err != nil {
+			return "", err
+		}
+	}
+
 	var report string
 	merged := false
 	if findings == 0 {
 		report = "No findings: every sub-run failed.\n"
+		if withRecords == 0 {
+			report = "No findings: no bundle folder has records.\n"
+		}
 	} else {
 		prompt := strings.NewReplacer("{{findings}}", findingsDir, "{{bundle}}", bundleDir).Replace(mergePrompt)
 		out, err := runClaude(r.dir, []string{findingsDir, bundleDir}, prompt)
@@ -288,7 +309,7 @@ func (r *run) do() (string, error) {
 	if err := writeFile(filepath.Join(r.dir, "report.md"), sb.String()); err != nil {
 		return "", err
 	}
-	if !merged {
+	if !merged && withRecords > 0 {
 		return StatusFailed, nil
 	}
 	return r.statusWithReport(), nil
@@ -313,11 +334,11 @@ func (r *run) retros(sessions []*session) {
 			s.retro, s.retroErr = retroFailed, err.Error()
 			continue
 		}
-		if !sessionIDRe.MatchString(s.ID) {
-			s.retro, s.retroErr = retroFailed, "session ID is not usable in a file name"
+		path, err := r.retroFile(s.IndexedSession, fi)
+		if err != nil {
+			s.retro, s.retroErr = retroFailed, err.Error()
 			continue
 		}
-		path := filepath.Join(r.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", s.ID, fi.Size()))
 		if _, err := os.Stat(path); err == nil {
 			s.retro, s.retroPath = retroDone, path
 			continue
@@ -343,40 +364,81 @@ func (r *run) retros(sessions []*session) {
 	}
 }
 
-// commit is one line of git log output for a project.
-type commit struct {
-	hash, date, subject string
+// retroFile returns the retro path for a session at the archive size in fi.
+func (r *run) retroFile(s transcripts.IndexedSession, fi os.FileInfo) (string, error) {
+	if !sessionIDRe.MatchString(s.ID) {
+		return "", errors.New("session ID is not usable in a file name")
+	}
+	return filepath.Join(r.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", s.ID, fi.Size())), nil
 }
 
-// commits runs git log for each repository directly under the code root and
-// returns the commits in the window by project.
+// retryRetro reports whether a session that ended in the 7 days before the
+// window still has no retro for its current size, because it was pending or
+// failed in an earlier run. Such sessions are retried and, once they have a
+// retro, join the sub-runs.
+func (r *run) retryRetro(s transcripts.IndexedSession) bool {
+	if s.UserMessages <= 3 || !s.End.Before(r.since) || s.End.Before(r.since.AddDate(0, 0, -7)) {
+		return false
+	}
+	fi, err := os.Stat(s.Path)
+	if err != nil {
+		return true // retros() lists the failure in gaps.md
+	}
+	path, err := r.retroFile(s, fi)
+	if err != nil {
+		return true
+	}
+	_, err = os.Stat(path)
+	return err != nil
+}
+
+// commit is one line of git log output for a project.
+type commit struct {
+	hash, date, author, subject string
+}
+
+// commits runs git log for each repository under the code root and returns
+// the commits in the window by project. A directory with a .git directory is
+// a repository and is not descended into. A .git file (a linked worktree or
+// submodule) is skipped: its branches are in the main repository.
 func (r *run) commits() map[string][]commit {
 	out := map[string][]commit{}
-	entries, err := os.ReadDir(r.cfg.CodeRoot)
-	if err != nil {
-		r.fail("commits", err)
-		return out
-	}
-	for _, e := range entries {
-		repo := filepath.Join(r.cfg.CodeRoot, e.Name())
-		if !e.IsDir() {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(repo, ".git")); err != nil {
-			continue
-		}
-		lines, err := gitLog(repo, r.since, r.until)
+	root := r.cfg.CodeRoot
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			r.fail("commits "+e.Name(), err)
-			continue
+			if p == root {
+				return err
+			}
+			return nil // unreadable subdirectory
+		}
+		if !d.IsDir() || p == root {
+			return nil
+		}
+		fi, err := os.Lstat(filepath.Join(p, ".git"))
+		switch {
+		case err != nil:
+			return nil
+		case !fi.IsDir():
+			return filepath.SkipDir
+		}
+		project, _ := transcripts.Project(p, root)
+		lines, err := gitLog(p, r.since, r.until)
+		if err != nil {
+			rel, _ := filepath.Rel(root, p)
+			r.fail("commits "+rel, err)
+			return filepath.SkipDir
 		}
 		for _, l := range lines {
-			f := strings.SplitN(l, "\t", 3)
-			if len(f) != 3 {
+			f := strings.SplitN(l, "\t", 4)
+			if len(f) != 4 {
 				continue
 			}
-			out[e.Name()] = append(out[e.Name()], commit{hash: f[0], date: f[1], subject: f[2]})
+			out[project] = append(out[project], commit{hash: f[0], date: f[1], author: f[2], subject: f[3]})
 		}
+		return filepath.SkipDir
+	})
+	if err != nil {
+		r.fail("commits", err)
 	}
 	return out
 }
@@ -412,6 +474,18 @@ func acquireLock(path string) (*os.File, error) {
 
 func writeFile(path, s string) error {
 	return os.WriteFile(path, []byte(s), 0o600)
+}
+
+func appendFile(path, s string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString(s); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 func isDir(p string) bool {

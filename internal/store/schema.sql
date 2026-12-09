@@ -19,6 +19,9 @@ CREATE TABLE git_commands (
     exit_code     INTEGER           -- NULL if the exit event was never seen
 );
 CREATE INDEX git_commands_started_at ON git_commands (started_at);
+-- A re-ingested Trace2 file (sync killed before deleting it) adds no rows.
+-- Also created on open for version 1 databases made before this index.
+CREATE UNIQUE INDEX IF NOT EXISTS git_commands_sid ON git_commands (sid);
 
 CREATE TABLE transcript_files (
     id                   INTEGER PRIMARY KEY,

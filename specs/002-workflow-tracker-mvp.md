@@ -96,7 +96,7 @@ Raw Trace2 lines for every git command on the machine sit on disk, owner-only, f
 
 1. **Index sessions** in the window from the archive: session ID, tool, project, start and end, user-message count. Unparseable files are listed, not dropped.
 2. **Retros** for sessions with more than 3 user messages, unchanged for 2 hours, and without a retro for their current size. Pending and failed retros are listed in `gaps.md`; failed ones are retried next run. Sessions whose retro is pending or failed are left out of the sub-runs.
-3. **Export the bundle:** one folder per project (git commands, commits from `git log` for every repository under the root, session index with retro paths), an `unassigned/` folder for focus, and `gaps.md`.
+3. **Export the bundle:** one folder per project (git commands, commits from `git log` for every repository under the root, session index with retro paths), an `unassigned/` folder for focus, and `gaps.md`. Read-only git plumbing (such as `status`, `diff`, `rev-parse`, `remote -v`, and `config` reads) is omitted from the bundle; each project's `git.md` states how many commands were omitted.
 4. **Sub-runs:** one CLI run per bundle folder. It reads the folder, its retros, and the project directory. It may search a transcript to quote a passage, but does not read whole transcripts with retros.
 5. **Merge:** one CLI run turns the findings into `report.md`. Quoted transcript text is marked as untrusted. Afterwards, `analyze` checks every cited record ID against the bundle and lists the ones that do not match.
 
@@ -191,7 +191,7 @@ Record IDs in the bundle: `f-<id>`, `g-<id>`, `s-<tool>-<session-id>` for sessio
 | `cmd/workflow-tracker/main.go` | Subcommands `sync`, `analyze`, `status`, `install`, `uninstall`. `status` prints the last sync, the newest focus line time, whether `trace2.eventTarget` points at the tracker file, and the last analysis run. |
 | `internal/config` | Paths from XDG variables. Settings file `~/.config/workflow-tracker/config.json` with one key: `code_root` (default `~/Documents/Code`). |
 | `internal/store` | Embedded schema, open (read-write or read-only), inserts, and range queries. |
-| `internal/redact` | Remove `user:password@` from URL values; replace values of `-c http.*=` and `-c credential.*=` (and `--config-env`) with `REDACTED`. |
+| `internal/redact` | Remove `user:password@` from URL values; replace values of `-c http.*=` and `-c credential.*=` (and `--config-env`, `--config`, and the value after such a key in `git config`) with `REDACTED`. |
 | `internal/sync` | Lock, rotate, ingest focus and Trace2 files (Trace2 keeps top-level commands only), copy transcripts, record the run. |
 | `internal/transcripts` | The Claude Code parser (fields from V4) and the session index with project assignment (`realpath`, first directory below `code_root`). |
 | `internal/analyze` | Window rule, lock, retro selection, bundle export, sub-runs, merge, citation check, `run.json` (`since`, `until`, `status` `ok`/`partial`/`failed`, per-step errors). |

@@ -1,8 +1,8 @@
-You are reviewing one week of the author's development activity for one bundle folder.
+You are reviewing the analysis window of the author's development activity for one bundle folder.
 
 Inputs (read-only):
-- Bundle folder: {{folder}}. Its Markdown files list git commands (g-), commits (c-), sessions (s-), and focus events (f-), one record per line, each with a record ID.
-- Retros: {{retros}}. Each session line in sessions.md names its retro file, or says "no retro".
+- Bundle folder: {{folder}}. Its Markdown files list git commands (g-), commits (c-), sessions (s-), and focus events (f-), one record per line, each with a record ID. Commit lines give the short hash, date, author, and subject. Read-only git plumbing (status, diff, rev-parse, config reads, and the like) is left out of git.md and only counted.
+- Retros: {{retros}}. Each session line in sessions.md names its retro file, or says "no retro (3 or fewer user messages)".
 - Project directory: {{project}}
 - Transcript archive: {{transcripts}}. You may search it (Grep) to quote a short passage. Do not read whole transcripts for sessions that have a retro.
 

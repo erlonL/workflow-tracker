@@ -1,4 +1,4 @@
-You are writing the author's weekly workflow report from per-folder findings.
+You are writing the author's workflow report for the analysis window from per-folder findings.
 
 Inputs (read-only):
 - Findings: {{findings}}. One Markdown file per bundle folder.

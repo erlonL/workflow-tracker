@@ -21,6 +21,9 @@ var schema string
 
 const schemaVersion = 1
 
+// sidIndexSQL matches the statement in schema.sql.
+const sidIndexSQL = `CREATE UNIQUE INDEX IF NOT EXISTS git_commands_sid ON git_commands (sid)`
+
 // Store wraps an open tracker database.
 type Store struct {
 	db *sql.DB
@@ -96,7 +99,9 @@ func (s *Store) init() error {
 	}
 	switch v {
 	case schemaVersion:
-		return nil
+		// Databases created before the index was added to schema.sql.
+		_, err := s.db.Exec(sidIndexSQL)
+		return err
 	case 0:
 	default:
 		return fmt.Errorf("store: unsupported schema version %d", v)
@@ -183,7 +188,7 @@ func (s *Store) InsertFocusEvents(evs []FocusEvent) error {
 	})
 }
 
-// InsertGitCommand inserts c and returns its ID.
+// InsertGitCommand inserts c and returns its ID. It fails if c.SID is already stored.
 func (s *Store) InsertGitCommand(c GitCommand) (int64, error) {
 	args, err := gitCommandArgs(c)
 	if err != nil {
@@ -193,10 +198,16 @@ func (s *Store) InsertGitCommand(c GitCommand) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if n, err := res.RowsAffected(); err != nil {
+		return 0, err
+	} else if n == 0 {
+		return 0, fmt.Errorf("store: git command %s already stored", c.SID)
+	}
 	return res.LastInsertId()
 }
 
-// InsertGitCommands inserts cmds in one transaction.
+// InsertGitCommands inserts cmds in one transaction. A command whose SID is
+// already stored is skipped.
 func (s *Store) InsertGitCommands(cmds []GitCommand) error {
 	return s.inTx(func(tx *sql.Tx) error {
 		for _, c := range cmds {
@@ -214,7 +225,7 @@ func (s *Store) InsertGitCommands(cmds []GitCommand) error {
 
 const insertFocusSQL = `INSERT INTO focus_events (observed_at, kind, app_id) VALUES (?, ?, ?)`
 
-const insertGitSQL = `INSERT INTO git_commands
+const insertGitSQL = `INSERT OR IGNORE INTO git_commands
 	(sid, repo_path, argv_redacted, cmd_name, started_at, ended_at, exit_code)
 	VALUES (?, ?, ?, ?, ?, ?, ?)`
 

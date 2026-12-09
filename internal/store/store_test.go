@@ -165,6 +165,50 @@ func TestGitCommandsRoundTripAndRange(t *testing.T) {
 	}
 }
 
+func TestGitCommandsDuplicateSID(t *testing.T) {
+	s, _ := openRW(t)
+	cmds := []GitCommand{
+		{SID: "a", RepoPath: "/r", ArgvRedacted: []string{"git", "status"}, CmdName: "status", StartedAt: t0},
+		{SID: "b", RepoPath: "/r", ArgvRedacted: []string{"git", "log"}, CmdName: "log", StartedAt: t0},
+	}
+	for range 2 {
+		if err := s.InsertGitCommands(cmds); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.GitCommands(t0, t0.Add(time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Errorf("got %d rows after inserting the same batch twice, want 2", len(got))
+	}
+	if _, err := s.InsertGitCommand(cmds[0]); err == nil {
+		t.Error("InsertGitCommand with a stored SID succeeded")
+	}
+}
+
+func TestSIDIndexAddedToExistingDatabase(t *testing.T) {
+	s, path := openRW(t)
+	// A version 1 database created before the index existed.
+	if _, err := s.db.Exec("DROP INDEX git_commands_sid"); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s2, err := OpenReadWrite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	var n int
+	if err := s2.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='index' AND name='git_commands_sid'").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Error("git_commands_sid index not created on reopen")
+	}
+}
+
 func TestTranscriptFileUpsertAndLookup(t *testing.T) {
 	s, _ := openRW(t)
 	if _, ok, err := s.TranscriptFileBySourcePath("/nope"); err != nil || ok {
