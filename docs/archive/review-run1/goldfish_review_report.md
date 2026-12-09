@@ -35,7 +35,7 @@ Counts: 27 PROPOSE FIX, 3 ESCALATE, 2 CONTEST, 9 DECLINE.
 
 ### [E3] SQLite driver [`egm-zoom-out`]: Severity: Nit
 *   **Affected Scope:** [Line 259](specs/002-workflow-tracker-mvp.md#L259)
-*   **Discrepancy Description:** `mattn/go-sqlite3` needs cgo. Your `exo` project already uses `modernc.org/sqlite`, which is pure Go. [ZO-N1]
+*   **Discrepancy Description:** `mattn/go-sqlite3` needs cgo. Another project of the author already uses `modernc.org/sqlite`, which is pure Go. [ZO-N1]
 *   **Rationale:** Pure Go removes gcc and `CGO_ENABLED=1` from the build.
 *   ***AI Suggestion:*** ESCALATE
 *   ***Justification:*** The spec records this as "selected by author", and I don't know your reason.
@@ -205,7 +205,7 @@ Counts: 27 PROPOSE FIX, 3 ESCALATE, 2 CONTEST, 9 DECLINE.
 *   **Discrepancy Description:** The bundle, findings, and report formats are not defined, and the prompts are described in prose only. [IR-M13, IR-M14, SY-19, DC-19]
 *   ***AI Suggestion:*** PROPOSE FIX
 *   ***Proposed Edit:*** Add `### File formats`:
-    > - Timeline line: `<record-id> | <local time> | <kind> | <summary>`, for example `g-42 | 2026-12-08 14:03 | git push | exit 1 | repo=exo`.
+    > - Timeline line: `<record-id> | <local time> | <kind> | <summary>`, for example `g-42 | 2026-12-08 14:03 | git push | exit 1 | repo=another-project`.
     > - Sessions line: `<tool>:<session-id> | <start>-<end> | <user msgs> | <retro path or pending/below-threshold> | <archive path>`.
     > - `findings.md` sections: `## Finding: <title>` with the bullets `Evidence:` (record IDs or transcript paths), `Repeated effort:`, `Proposed change:`, `How to tell if it helped:`, `Confidence: high/low`.
     > - `report.md`: the same fields per suggestion, plus `## Gaps`. After the merge, `analyze` checks every cited ID against the bundle and appends `## Unverified citations`.

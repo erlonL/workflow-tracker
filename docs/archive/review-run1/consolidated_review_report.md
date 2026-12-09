@@ -90,7 +90,7 @@ All four were approved on 2026-12-08. **Reversing any of them is your decision.*
 
 | # | Action | Sources |
 | :--- | :--- | :--- |
-| N1 | Consider `modernc.org/sqlite` (pure Go, already used in `exo`) to avoid cgo. | ZO-N1 |
+| N1 | Consider `modernc.org/sqlite` (pure Go, already used in another project) to avoid cgo. | ZO-N1 |
 | N2 | Drop `config.json`, `--config-env`, and the duplicate run-outcome records. | ZO-N2, N4, N6, Stage 8 N-5 |
 | N3 | Resolve paths with `realpath` before the root check. | DC-20, IC-M7 |
 | N4 | One bundle layout for the single pass, and a simpler Trace2 state machine. | Stage 8 N-3, N-4 |

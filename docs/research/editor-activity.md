@@ -28,7 +28,7 @@ Orca's current host reference provides `workspace.readContext`, `agents.list`, `
 
 ## Local inspection boundary
 
-The installed Orca executable was resolved to `/home/erlo/.local/bin/orca-ide`. Its version-matched CLI guide and command schema were read. The inspected schema documents workspace/terminal operations and file-opening commands, but did not establish a passive focused-document feed. Opening a file through the CLI is a mutation, not evidence of an observed user focus transition.
+The installed Orca executable was resolved to `~/.local/bin/orca-ide`. Its version-matched CLI guide and command schema were read. The inspected schema documents workspace/terminal operations and file-opening commands, but did not establish a passive focused-document feed. Opening a file through the CLI is a mutation, not evidence of an observed user focus transition.
 
 No editor plugin was installed, no application or agent was launched, no private conversation was queried, and no capture configuration was changed during this research. Public documentation and installed command help do not establish end-to-end capture support.
 

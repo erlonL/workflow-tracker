@@ -14,7 +14,7 @@ A read-only invocation of the installed executable reported:
 
 - Zed version: `1.31.0`.
 - Commit: `d62d34e7670e83f6972ce583a54530bab66e8d9e`.
-- Executable reported by the launcher: `/home/erlo/.local/zed.app/libexec/zed-editor`.
+- Executable reported by the launcher: `~/.local/zed.app/libexec/zed-editor`.
 
 This is a research baseline, not a selected supported-version range. No editor window, buffer content, or private session was inspected.
 

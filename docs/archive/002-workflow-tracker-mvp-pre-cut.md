@@ -407,7 +407,7 @@ Replies:
 
 ### File formats
 
-- **Timeline line** (`bundle/<project>/timeline.md`): `<record-id> | <local time> | <kind> | <summary>`, sorted by time. Example: `g-42 | 2026-12-08 14:03 | git push | exit 1 | repo=exo`. A commit line: `c-1a2b3c4 | 2026-12-08 14:01 | commit | <author> | <subject> | <changed paths>`.
+- **Timeline line** (`bundle/<project>/timeline.md`): `<record-id> | <local time> | <kind> | <summary>`, sorted by time. Example: `g-42 | 2026-12-08 14:03 | git push | exit 1 | repo=another-project`. A commit line: `c-1a2b3c4 | 2026-12-08 14:01 | commit | <author> | <subject> | <changed paths>`.
 - **Session line** (`bundle/<project>/sessions.md`): `<tool>:<session-id> | <start>–<end> | <user messages> | <retro path, or "pending", or "below threshold"> | <archive path>`.
 - **Focus line** (`bundle/unassigned/focus.md`): `f-<id> | <start>–<end> | <app_id>`.
 - **`gaps.md`:** one section per kind: collector downtime (with the 30-day pruning warning where it applies), GNOME epoch gaps, Trace2-only repositories, unparsed transcripts, pending sessions, failed retros, and a shortened window.

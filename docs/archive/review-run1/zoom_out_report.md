@@ -14,7 +14,7 @@ Several findings would reverse decisions the author already approved. Those are 
 
 **Verdict:** Context sufficiency passes. The goal is clear, and the cut from the broad draft is justified. No Blockers. Revise the Major items before implementation.
 
-**Reuse search:** The workspace has no application code yet. The stdlib choices (`flag`, `embed`, systemd user units) are the platform defaults. The author's other project `exo` uses `modernc.org/sqlite`, a pure-Go driver (`~/Documents/Code/exo/backend/go.mod:7`). This search timed out, so it is partial.
+**Reuse search:** The workspace has no application code yet. The stdlib choices (`flag`, `embed`, systemd user units) are the platform defaults. The author's other project uses `modernc.org/sqlite`, a pure-Go driver (`~/Documents/Code/another-project/backend/go.mod:7`). This search timed out, so it is partial.
 
 ### Major
 
@@ -28,7 +28,7 @@ Several findings would reverse decisions the author already approved. Those are 
 
 ### Nit
 
-- **ZO-N1 (lines 259, 312):** `mattn/go-sqlite3` needs cgo. Confirm this choice against the author's pure-Go `modernc.org/sqlite` setup in `exo`.
+- **ZO-N1 (lines 259, 312):** `mattn/go-sqlite3` needs cgo. Confirm this choice against the author's pure-Go `modernc.org/sqlite` setup in another project.
 - **ZO-N2 (lines 96, 168, 322):** the `runner` setting in `config.json` duplicates the `--runner` flag. Consider flags only and drop the config file.
 - **ZO-N3 (lines 97, 171):** the rule for excluding the tracker's own runs is stated twice (marking and cwd). The cwd rule is enough.
 - **ZO-N4 (lines 286, 377):** `analysis_runs` and `run.json` both record run outcomes. Keep one.
