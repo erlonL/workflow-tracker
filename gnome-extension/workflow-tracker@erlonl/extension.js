@@ -6,6 +6,7 @@
 // extensions on the lock screen, so locked time shows up as a stop/start gap.
 
 import GLib from 'gi://GLib';
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -21,6 +22,10 @@ Gio._promisify(Gio.OutputStream.prototype, 'close_async');
 const HEARTBEAT_SECONDS = 300;
 const ICON_OK = 'media-record-symbolic';
 const ICON_FAILED = 'dialog-warning-symbolic';
+const COLOR_SYNCING = '#3584e4'; // blue while a sync runs
+const COLOR_REPORT = '#33d17a'; // green while there is an unseen analysis
+const SYNC_STALE_SECONDS = 600; // ignore a leftover "syncing" marker after this
+const POLL_SECONDS = 60;
 
 // Module-level so that writes from one enable/disable cycle (including the
 // final stop line) stay ordered before the next cycle's start line.
@@ -56,6 +61,53 @@ function enqueue(file, kind, appId, onResult) {
         });
 }
 
+function dataPath(...parts) {
+    return GLib.build_filenamev([GLib.get_user_data_dir(), 'workflow-tracker', ...parts]);
+}
+
+function isSyncing() {
+    try {
+        const info = Gio.File.new_for_path(dataPath('syncing'))
+            .query_info('time::modified', Gio.FileQueryInfoFlags.NONE, null);
+        const age = GLib.get_real_time() / 1e6 - info.get_attribute_uint64('time::modified');
+        return age < SYNC_STALE_SECONDS;
+    } catch (e) {
+        return false;
+    }
+}
+
+function readText(path) {
+    try {
+        const [ok, bytes] = Gio.File.new_for_path(path).load_contents(null);
+        return ok ? new TextDecoder().decode(bytes).trim() : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+// Returns the newest run ID under reports/ that has a report.md, or null.
+function newestReportId() {
+    let best = null;
+    try {
+        const en = Gio.File.new_for_path(dataPath('reports'))
+            .enumerate_children('standard::name,standard::type', Gio.FileQueryInfoFlags.NONE, null);
+        let info;
+        while ((info = en.next_file(null))) {
+            const name = info.get_name();
+            if (info.get_file_type() !== Gio.FileType.DIRECTORY)
+                continue;
+            if (!GLib.file_test(dataPath('reports', name, 'report.md'), GLib.FileTest.EXISTS))
+                continue;
+            if (best === null || name > best)
+                best = name;
+        }
+        en.close(null);
+    } catch (e) {
+        return null;
+    }
+    return best;
+}
+
 function focusedAppId() {
     const win = global.display.focus_window;
     if (!win)
@@ -69,13 +121,28 @@ export default class WorkflowTrackerExtension extends Extension {
             GLib.get_user_data_dir(), 'workflow-tracker', 'focus', 'focus.jsonl',
         ]));
 
+        this._failed = false;
         this._indicator = new PanelMenu.Button(0.0, this.metadata.name, true);
+        this._clickId = this._indicator.connect('button-press-event', () => {
+            this._openReport();
+            return Clutter.EVENT_STOP;
+        });
         this._icon = new St.Icon({
             icon_name: ICON_OK,
             style_class: 'system-status-icon',
         });
         this._indicator.add_child(this._icon);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
+
+        // Watch the data dir for the "syncing" marker; poll for new reports.
+        this._monitor = Gio.File.new_for_path(dataPath()).monitor_directory(
+            Gio.FileMonitorFlags.NONE, null);
+        this._monitorId = this._monitor.connect('changed', () => this._refresh());
+        this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, POLL_SECONDS, () => {
+            this._refresh();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._refresh();
 
         this._lastAppId = focusedAppId();
         this._write('start', this._lastAppId);
@@ -102,10 +169,17 @@ export default class WorkflowTrackerExtension extends Extension {
 
         global.display.disconnect(this._focusId);
         GLib.source_remove(this._heartbeatId);
+        GLib.source_remove(this._pollId);
+        this._monitor.disconnect(this._monitorId);
+        this._monitor.cancel();
         this._indicator.destroy();
 
         this._focusId = null;
         this._heartbeatId = null;
+        this._pollId = null;
+        this._monitor = null;
+        this._monitorId = null;
+        this._clickId = null;
         this._indicator = null;
         this._icon = null;
         this._file = null;
@@ -118,8 +192,48 @@ export default class WorkflowTrackerExtension extends Extension {
         const icon = this._icon;
         enqueue(this._file, kind, appId, ok => {
             // The icon may be destroyed by the time the write finishes.
-            if (this._icon === icon && icon)
-                icon.icon_name = ok ? ICON_OK : ICON_FAILED;
+            if (this._icon === icon && icon) {
+                this._failed = !ok;
+                this._refresh();
+            }
         });
+    }
+
+    // Warning icon if the last write failed; else blue while syncing, green
+    // while an analysis is unseen, white otherwise.
+    _refresh() {
+        if (!this._icon)
+            return;
+        this._icon.icon_name = this._failed ? ICON_FAILED : ICON_OK;
+        let color = '';
+        if (!this._failed) {
+            if (isSyncing())
+                color = COLOR_SYNCING;
+            else if (this._unseenReport())
+                color = COLOR_REPORT;
+        }
+        this._icon.style = color ? `color: ${color};` : '';
+    }
+
+    _unseenReport() {
+        const id = newestReportId();
+        return id !== null && id > readText(dataPath('reports', '.seen'));
+    }
+
+    // Opens the newest report in the default markdown handler and marks it seen.
+    _openReport() {
+        const id = newestReportId();
+        if (id === null)
+            return;
+        try {
+            Gio.File.new_for_path(dataPath('reports', '.seen'))
+                .replace_contents(new TextEncoder().encode(id), null, false,
+                    Gio.FileCreateFlags.PRIVATE, null);
+            Gio.AppInfo.launch_default_for_uri(
+                Gio.File.new_for_path(dataPath('reports', id, 'report.md')).get_uri(), null);
+        } catch (e) {
+            console.warn(`workflow-tracker: open report failed: ${e.message}`);
+        }
+        this._refresh();
     }
 }

@@ -3,6 +3,7 @@
 - **Author:** Erlo, with Codex
 - **Status:** Draft; decisions D001 and D002 accepted by the user
 - **Date:** 2026-12-07
+- **MVP note (2026-12-09):** The MVP in [spec 002](002-workflow-tracker-mvp.md) implements a narrower capture than this draft. The extension appends to a focus file instead of talking to the D002 socket, records app IDs only (no titles), and shows a two-state panel icon (recording or write failed). The `sync` command ingests the file.
 
 ## Overview
 

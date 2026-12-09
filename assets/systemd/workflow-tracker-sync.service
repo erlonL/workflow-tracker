@@ -1,0 +1,6 @@
+[Unit]
+Description=workflow-tracker sync
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/workflow-tracker sync

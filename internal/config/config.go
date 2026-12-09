@@ -16,6 +16,12 @@ type Config struct {
 	DataDir string
 	// CodeRoot is the code_root setting with a leading ~ expanded (default ~/Documents/Code).
 	CodeRoot string
+	// Home is the user's home directory.
+	Home string
+	// ConfigHome is $XDG_CONFIG_HOME (default ~/.config).
+	ConfigHome string
+	// DataHome is $XDG_DATA_HOME (default ~/.local/share).
+	DataHome string
 }
 
 type fileSettings struct {
@@ -39,8 +45,11 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
-		DataDir:  filepath.Join(dataHome, "workflow-tracker"),
-		CodeRoot: filepath.Join(home, "Documents", "Code"),
+		DataDir:    filepath.Join(dataHome, "workflow-tracker"),
+		CodeRoot:   filepath.Join(home, "Documents", "Code"),
+		Home:       home,
+		ConfigHome: configHome,
+		DataHome:   dataHome,
 	}
 
 	data, err := os.ReadFile(filepath.Join(configHome, "workflow-tracker", "config.json"))
@@ -72,6 +81,26 @@ func expandHome(p, home string) string {
 
 // DBPath returns the SQLite database path.
 func (c Config) DBPath() string { return filepath.Join(c.DataDir, "tracker.db") }
+
+// FocusFile returns the live focus file the GNOME extension appends to.
+func (c Config) FocusFile() string { return filepath.Join(c.FocusDir(), "focus.jsonl") }
+
+// Trace2File returns the live Trace2 event file git appends to.
+func (c Config) Trace2File() string { return filepath.Join(c.Trace2Dir(), "events.jsonl") }
+
+// BinPath returns where install copies the binary.
+func (c Config) BinPath() string { return filepath.Join(c.Home, ".local", "bin", "workflow-tracker") }
+
+// SystemdUserDir returns the systemd user unit directory.
+func (c Config) SystemdUserDir() string { return filepath.Join(c.ConfigHome, "systemd", "user") }
+
+// ExtensionUUID is the GNOME Shell extension UUID.
+const ExtensionUUID = "workflow-tracker@erlonl"
+
+// ExtensionDir returns where the GNOME Shell extension is installed.
+func (c Config) ExtensionDir() string {
+	return filepath.Join(c.DataHome, "gnome-shell", "extensions", ExtensionUUID)
+}
 
 // FocusDir returns the directory for focus files.
 func (c Config) FocusDir() string { return filepath.Join(c.DataDir, "focus") }

@@ -48,6 +48,11 @@ func Run(cfg config.Config, st *store.Store, now time.Time) error {
 	}
 	defer lock.Close()
 
+	// The panel extension shows this marker as "syncing". Best effort.
+	marker := filepath.Join(cfg.DataDir, "syncing")
+	os.WriteFile(marker, nil, 0o600)
+	defer os.Remove(marker)
+
 	var errs []error
 	focusFiles, trace2Files, err := rotate(cfg, now)
 	if err != nil {
@@ -125,10 +130,10 @@ func rotate(cfg config.Config, now time.Time) (focus, trace2 []string, err error
 	stamp := now.Format(rotateLayout)
 	var errs []error
 	for _, r := range []struct{ dir, live, prefix string }{
-		{cfg.FocusDir(), "focus.jsonl", "focus-"},
-		{cfg.Trace2Dir(), "events.jsonl", "events-"},
+		{cfg.FocusDir(), cfg.FocusFile(), "focus-"},
+		{cfg.Trace2Dir(), cfg.Trace2File(), "events-"},
 	} {
-		err := os.Rename(filepath.Join(r.dir, r.live), filepath.Join(r.dir, r.prefix+stamp+".jsonl"))
+		err := os.Rename(r.live, filepath.Join(r.dir, r.prefix+stamp+".jsonl"))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}

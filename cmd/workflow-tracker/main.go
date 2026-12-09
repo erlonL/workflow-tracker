@@ -9,6 +9,7 @@ import (
 
 	"github.com/erlonL/workflow-tracker/internal/analyze"
 	"github.com/erlonL/workflow-tracker/internal/config"
+	"github.com/erlonL/workflow-tracker/internal/install"
 	"github.com/erlonL/workflow-tracker/internal/store"
 	"github.com/erlonL/workflow-tracker/internal/sync"
 )
@@ -16,6 +17,9 @@ import (
 const usage = `usage:
   workflow-tracker sync
   workflow-tracker analyze [--since DATE] [--until DATE]
+  workflow-tracker status
+  workflow-tracker install
+  workflow-tracker uninstall
 
 DATE is YYYY-MM-DD (local midnight) or RFC3339.`
 
@@ -30,6 +34,8 @@ func main() {
 		err = runSync()
 	case cmd == "analyze":
 		err = runAnalyze(os.Args[2:])
+	case (cmd == "status" || cmd == "install" || cmd == "uninstall") && len(os.Args) == 2:
+		err = runInstall(cmd)
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
@@ -94,4 +100,22 @@ func runSync() error {
 	}
 	defer st.Close()
 	return sync.Run(cfg, st, time.Now())
+}
+
+func runInstall(cmd string) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	env, err := install.NewEnv(cfg, os.Stdout)
+	if err != nil {
+		return err
+	}
+	switch cmd {
+	case "install":
+		return env.Install()
+	case "uninstall":
+		return env.Uninstall()
+	}
+	return env.Status()
 }
