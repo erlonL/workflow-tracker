@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://erlonl.github.io/workflow-tracker/"><img src="assets/readme/timeline.gif" alt="Scroll animation: three signals merge into one session timeline, friction is flagged, and an observation cites the rows as evidence" width="820"></a><br>
+  <a href="https://erlonl.github.io/workflow-tracker/"><img src="assets/readme/timeline.gif" alt="Scroll animation: browser research, Claude sessions and Git commits merge into one timeline, friction is flagged, and each finding cites its evidence" width="820"></a><br>
   <sub>All data in the animation is mocked. <a href="https://erlonl.github.io/workflow-tracker/">Scroll through it on the site</a>.</sub>
 </p>
 

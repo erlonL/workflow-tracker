@@ -3,186 +3,63 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Workflow Tracker — see where your agent work really goes</title>
-  <meta name="description" content="Window focus, Git and Claude Code sessions merged into one timeline, with the friction flagged and the pain points cited. Runs locally on Linux." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%234c8dff'/%3E%3C/svg%3E" />
+  <title>Workflow Tracker — see where your work really goes</title>
+  <meta name="description" content="Your research, your Claude sessions and your commits on one timeline, with the slow parts flagged and every finding backed by evidence. Runs locally on Linux." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2301A1E1'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <header class="top">
+  <!-- Icon sprite: Claude spark, simplified Git mark, browser globe, editor, terminal -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-claude" viewBox="0 0 24 24">
+      <g stroke="#D97757" stroke-width="2.6" stroke-linecap="round">
+        <path d="M12 12V2.5"/><path d="M12 12l3.3-8.4"/><path d="M12 12l6.6-6.6"/><path d="M12 12l8.4-3.3"/>
+        <path d="M12 12h9.5"/><path d="M12 12l8.4 3.3"/><path d="M12 12l6.6 6.6"/><path d="M12 12l3.3 8.4"/>
+        <path d="M12 12v9.5"/><path d="M12 12l-3.3 8.4"/><path d="M12 12l-6.6 6.6"/>        <path d="M12 12h-9.5"/><path d="M12 12L3.6 8.7"/><path d="M12 12L5.4 5.4"/><path d="M12 12L8.7 3.6"/>
+      </g>
+    </symbol>
+    <symbol id="i-git" viewBox="0 0 24 24">
+      <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.2" transform="rotate(45 12 12)" fill="#0B0B0C"/>
+      <g stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"><path d="M9.2 8.4v7.2"/><path d="M9.2 12.2c0-2 2.4-1.6 3.6-3"/></g>
+      <g fill="#fff"><circle cx="9.2" cy="8.2" r="1.7"/><circle cx="9.2" cy="15.8" r="1.7"/><circle cx="14.6" cy="8.8" r="1.7"/></g>
+    </symbol>
+    <symbol id="i-browser" viewBox="0 0 24 24">
+      <g stroke="#01A1E1" stroke-width="1.9" fill="none" stroke-linecap="round">
+        <circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2"/><path d="M12 3.4c2.6 2.4 3.8 5.3 3.8 8.6s-1.2 6.2-3.8 8.6c-2.6-2.4-3.8-5.3-3.8-8.6S9.4 5.8 12 3.4z"/>
+      </g>
+    </symbol>
+    <symbol id="i-editor" viewBox="0 0 24 24">
+      <g stroke="#0B0B0C" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7.5L4 12l4.5 4.5"/><path d="M15.5 7.5L20 12l-4.5 4.5"/><path d="M13.2 5.5l-2.4 13"/></g>
+    </symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24">
+      <g stroke="#0B0B0C" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7.5 10l3 2.5-3 2.5"/><path d="M13 15h3.5"/></g>
+    </symbol>
+  </svg>
+
+  <header class="nav">
+    <a class="brand" href="#top"><span class="marble"></span>Workflow Tracker</a>
+    <nav>
+      <a class="link" href="https://github.com/erlonL/workflow-tracker">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="#cta">Get started</a>
+    </nav>
   </header>
 
   <main id="scroller" class="scroller">
     <section class="stage" id="stage">
-
-      <div class="grid">
-        <div class="copy" id="copy">
-          <div class="copy-block">
-            <h1 class="title">Your agents forget.<br>So do you.</h1>
-            <p class="body"></p>
-          </div>
-          <div class="copy-block">
-            <h2 class="title">Three signals.<br>One clock.</h2>
-          </div>
-          <div class="copy-block">
-            <h2 class="title">One timeline<br>per session.</h2>
-          </div>
-          <div class="copy-block">
-            <h2 class="title">Friction,<br>flagged.</h2>
-          </div>
-          <div class="copy-block">
-            <h2 class="title">Pain points,<br>with receipts.</h2>
-          </div>
-          <div class="copy-block">
-            <h2 class="title">Across a week,<br>patterns.</h2>
-          </div>
-        </div>
-        <div class="panel" id="panel" aria-hidden="true">
-        <div class="layer chips">
-          <span class="chip mono" style="left:12%;top:14%;animation-delay:0s">$ pytest</span>
-          <span class="chip mono err" style="left:62%;top:10%;animation-delay:-0.9s">git commit</span>
-          <span class="chip" style="left:30%;top:30%;animation-delay:-1.8s">Editor</span>
-          <span class="chip quote" style="left:52%;top:38%;animation-delay:-2.7s">“fix the flaky test”</span>
-          <span class="chip" style="left:8%;top:52%;animation-delay:-3.6s">Browser</span>
-          <span class="chip mono err" style="left:70%;top:56%;animation-delay:-4.5s">exit 1</span>
-          <span class="chip mono dim" style="left:40%;top:70%;animation-delay:-5.4s">idle 7m</span>
-          <span class="chip" style="left:74%;top:78%;animation-delay:-6.3s">Terminal</span>
-          <span class="chip mono" style="left:14%;top:80%;animation-delay:-7.2s">pytest ×5</span>
-        </div>
-        <div class="layer lanes">
-          <div class="lane">
-            <span class="lane-name">Window focus</span>
-            <div class="track">
-              <span class="block" style="left:2.5%;width:30%">Editor</span>
-              <span class="block" style="left:32.5%;width:32.5%">Terminal</span>
-              <span class="block" style="left:65%;width:10%">Browser</span>
-              <span class="block" style="left:75%;width:20%">Terminal</span>
-            </div>
-          </div>
-          <div class="lane">
-            <span class="lane-name">Git</span>
-            <div class="track">
-              <span class="block" style="left:26.25%;width:6.25%">status</span>
-              <span class="block err" style="left:73.75%;width:7.5%">commit</span>
-            </div>
-          </div>
-          <div class="lane">
-            <span class="lane-name">Claude session</span>
-            <div class="track">
-              <span class="block" style="left:3.75%;width:6.25%">prompt</span>
-              <span class="block" style="left:10%;width:15%">read ×3</span>
-              <span class="block err" style="left:25%;width:8.75%">pytest</span>
-              <span class="block err" style="left:35%;width:8.75%">pytest</span>
-              <span class="block" style="left:45%;width:11.25%">edit</span>
-              <span class="block" style="left:62.5%;width:3.75%">prompt</span>
-              <span class="block" style="left:67.5%;width:22.5%">pytest ×5</span>
-            </div>
-          </div>
-          <div class="playzone"><div class="playhead"></div></div>
-        </div>
-        <div class="layer digest">
-          <div class="digest-head"><span>Session a41c9e07</span><span>project acme-api</span><span>8 rows of 145 shown</span></div>
-          <table>
-            <thead><tr><th>id</th><th>time</th><th>dur</th><th>actor</th><th>activity</th><th>object</th><th>focus</th></tr></thead>
-            <tbody>
-              <tr data-id="a1.0">
-                <td class="mono id">a1.0</td><td class="mono">09:02:11</td><td class="mono">2s</td>
-                <td>user</td><td class="act act-prompt">prompt</td><td class="obj">Fix the flaky checkout test, it fails every third run</td>
-                <td class="focus">Editor</td>
-              </tr>
-              <tr data-id="a2.0">
-                <td class="mono id">a2.0+2</td><td class="mono">09:02:15</td><td class="mono">4s</td>
-                <td>agent</td><td class="act act-read">read</td><td class="obj">×3: checkout_test.py, clock.py, conftest.py</td>
-                <td class="focus"></td>
-              </tr>
-              <tr class="sig sig-retry" data-id="a3.0">
-                <td class="mono id">a3.0</td><td class="mono">09:02:40</td><td class="mono">38s</td>
-                <td>agent</td><td class="act act-run">run</td><td class="obj">pytest checkout_test.py → failed<span class="badge">retry:pytest ×2</span></td>
-                <td class="focus">Terminal</td>
-              </tr>
-              <tr class="sig sig-retry" data-id="a4.0">
-                <td class="mono id">a4.0</td><td class="mono">09:03:30</td><td class="mono">41s</td>
-                <td>agent</td><td class="act act-run">run</td><td class="obj">pytest checkout_test.py → failed<span class="badge">retry:pytest ×2</span></td>
-                <td class="focus"></td>
-              </tr>
-              <tr data-id="a5.0">
-                <td class="mono id">a5.0</td><td class="mono">09:04:20</td><td class="mono">1m</td>
-                <td>agent</td><td class="act act-edit">edit</td><td class="obj">checkout_test.py (sleep before assert)</td>
-                <td class="focus"></td>
-              </tr>
-              <tr class="sig sig-correction" data-id="u6.0">
-                <td class="mono id">u6.0</td><td class="mono">09:05:02</td><td class="mono">5s</td>
-                <td>user</td><td class="act act-prompt">prompt</td><td class="obj">no, don't mock the clock<span class="badge">correction ×1</span></td>
-                <td class="focus">Browser</td>
-              </tr>
-              <tr class="sig sig-loop" data-id="a7.0">
-                <td class="mono id">a7.0+4</td><td class="mono">09:05:30</td><td class="mono">1m48s</td>
-                <td>agent</td><td class="act act-run">run</td><td class="obj">×5: pytest checkout_test.py -x<span class="badge">loop:pytest ×5</span></td>
-                <td class="focus">Terminal</td>
-              </tr>
-              <tr data-id="g8.0">
-                <td class="mono id">g8.0</td><td class="mono">09:06:00</td><td class="mono">1s</td>
-                <td>agent</td><td class="act act-git">git</td><td class="obj">git commit -m "stabilize checkout test" → exit 1</td>
-                <td class="focus"></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="layer obs">
-          <div class="card">
-            <div class="card-head"><span>Session a41c9e07: fix a flaky checkout test</span><em>observation, no recommendations</em></div>
-            <dl>
-              <dt>Pain point</dt><dd>The same failing test ran seven times while the shared clock fixture stayed untouched.</dd>
-              <dt>Evidence</dt><dd><span class="cite" data-id="a3.0">s-claude-a41c9e07#a3.0</span><span class="cite" data-id="a4.0">s-claude-a41c9e07#a4.0</span><span class="cite" data-id="u6.0">s-claude-a41c9e07#u6.0</span><span class="cite" data-id="a7.0">s-claude-a41c9e07#a7.0</span></dd>
-              <dt>Cause</dt><dd>The edit targeted the test body (a sleep), not the fixture the failure came from.</dd>
-              <dt>Intent</dt><dd>Make the checkout test deterministic.</dd>
-            </dl>
-          </div>
-        </div>
-        <div class="layer week">
-          <p class="legend"><b></b> “no, don’t mock the clock” — the same correction, five different days</p>
-          <div class="minis">
-            <div class="mini">
-              <span class="mini-day">Mon</span>
-              <div class="mini-bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="mini-flag" style="left:34%"></b></div>
-            </div>
-            <div class="mini">
-              <span class="mini-day">Tue</span>
-              <div class="mini-bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="mini-flag" style="left:52%"></b></div>
-            </div>
-            <div class="mini">
-              <span class="mini-day">Wed</span>
-              <div class="mini-bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="mini-flag" style="left:28.000000000000004%"></b></div>
-            </div>
-            <div class="mini">
-              <span class="mini-day">Thu</span>
-              <div class="mini-bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="mini-flag" style="left:61%"></b></div>
-            </div>
-            <div class="mini">
-              <span class="mini-day">Fri</span>
-              <div class="mini-bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="mini-flag" style="left:45%"></b></div>
-            </div>
-          </div>
-          <div class="card report">
-            <div class="card-head"><span>Weekly report</span><em>1 suggestion · you decide</em></div>
-            <p class="headline">The rule “don’t mock the clock” was re-explained in 5 sessions.</p>
-            <dl>
-              <dt>Proposed change</dt><dd>Add one line to AGENTS.md: use the shared clock fixture, never mock time.</dd>
-              <dt>How you'll know</dt><dd>Corrections that start with “no, don’t mock” should drop to zero next week.</dd>
-            </dl>
-          </div>
-        </div>
-        </div>
-      </div>
-
-
-      <p class="foot">App ids only. Secrets scrubbed. Everything stays on your machine. All data shown is mocked.</p>
+      <svg id="art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <div class="captions" id="captions"></div>
+      <div class="progress" id="progress"><i></i></div>
     </section>
   </main>
 
   <section class="cta" id="cta">
     <h2>Stop guessing where the time went.</h2>
+    <p>Runs on your Linux machine. App names only, secrets scrubbed, nothing leaves your computer except what you send to your own agent.</p>
     <pre><code>git clone https://github.com/erlonL/workflow-tracker
 cd workflow-tracker &amp;&amp; make install</code></pre>
+    <div class="actions center">
+      <a class="btn btn-primary" href="https://github.com/erlonL/workflow-tracker">Read the README</a>
+    </div>
+    <p class="foot">All data shown on this page is mocked.</p>
   </section>
 
   <script type="module" src="/src/main.js"></script>

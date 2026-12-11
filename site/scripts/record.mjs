@@ -24,11 +24,11 @@ await page.goto('http://localhost:5198/');
 await page.waitForTimeout(1200);
 
 // Ease through each stop and hold so the viewer can read it.
-const stops = [0, 1.7, 2.8, 3.6, 4.7, 5.9];
+const stops = [0, 2.0, 4.0, 6.2, 8.0, 11.2, 13.0, 14.2, 16.3];
 for (const [i, s] of stops.entries()) {
   await page.evaluate(([from, to]) => new Promise((done) => {
     const max = document.getElementById('scroller').offsetHeight - innerHeight;
-    const y = (v) => (v / 6.5) * max;
+    const y = (v) => (v / window.__total) * max;
     const t0 = performance.now(), dur = 1800;
     const tick = (now) => {
       const k = Math.min(1, (now - t0) / dur);
