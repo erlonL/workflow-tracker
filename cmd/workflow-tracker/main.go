@@ -5,18 +5,22 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/erlonL/workflow-tracker/internal/analyze"
 	"github.com/erlonL/workflow-tracker/internal/config"
 	"github.com/erlonL/workflow-tracker/internal/install"
+	"github.com/erlonL/workflow-tracker/internal/redact"
 	"github.com/erlonL/workflow-tracker/internal/store"
 	"github.com/erlonL/workflow-tracker/internal/sync"
 )
 
 const usage = `usage:
   workflow-tracker sync
-  workflow-tracker analyze [--since DATE] [--until DATE]
+  workflow-tracker analyze [--since DATE] [--until DATE] [--model M] [--effort E]
+                           [--synth-model M] [--synth-effort E]
   workflow-tracker status
   workflow-tracker install
   workflow-tracker uninstall
@@ -51,12 +55,19 @@ func runAnalyze(args []string) error {
 	fs.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
 	since := fs.String("since", "", "window start, YYYY-MM-DD or RFC3339")
 	until := fs.String("until", "", "window end, YYYY-MM-DD or RFC3339 (default now)")
+	model := fs.String("model", "", "model for per-session retros (claude --model value)")
+	effort := fs.String("effort", "", "effort level for per-session retros (claude --effort value)")
+	synthModel := fs.String("synth-model", "", "model for per-project sub-runs and the merge")
+	synthEffort := fs.String("synth-effort", "", "effort level for per-project sub-runs and the merge")
 	fs.Parse(args)
 	if fs.NArg() > 0 {
 		fs.Usage()
 		os.Exit(2)
 	}
-	var opts analyze.Options
+	opts := analyze.Options{
+		Session: analyze.Model{Name: *model, Effort: *effort},
+		Synth:   analyze.Model{Name: *synthModel, Effort: *synthEffort},
+	}
 	var err error
 	if opts.Since, err = parseDate(*since); err != nil {
 		return err
@@ -67,6 +78,10 @@ func runAnalyze(args []string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
+	}
+	// Scrub the user's own git name from prompts and replies.
+	if out, err := exec.Command("git", "config", "--get", "user.name").Output(); err == nil {
+		redact.SetLiterals(strings.TrimSpace(string(out)))
 	}
 	return analyze.Run(cfg, opts)
 }

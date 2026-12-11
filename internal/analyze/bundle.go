@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/erlonL/workflow-tracker/internal/gitfilter"
 	"github.com/erlonL/workflow-tracker/internal/store"
 	"github.com/erlonL/workflow-tracker/internal/transcripts"
 )
@@ -18,7 +19,7 @@ import (
 const unassigned = "unassigned"
 
 // focusGap is the longest silence between focus lines that is not a gap.
-const focusGap = 10 * time.Minute
+const focusGap = transcripts.FocusGap
 
 // syncStale is the age of the newest sync run that triggers a warning.
 const syncStale = 30 * 24 * time.Hour
@@ -117,6 +118,9 @@ func (b *bundle) add(r *run, sessions []*session, gitCmds []store.GitCommand, fo
 		if s.retro == retroDone {
 			retro = "retro " + s.retroPath
 		}
+		for _, ev := range s.eventIDs {
+			b.ids[id+"#"+ev] = true
+		}
 		f := b.folder(s.Project)
 		f.sessions = append(f.sessions, fmt.Sprintf("- %s start=%s end=%s user_messages=%d %s",
 			id, ts(s.Start), ts(s.End), s.UserMessages, retro))
@@ -200,64 +204,9 @@ func focusGaps(focus []store.FocusEvent, since, until time.Time) []string {
 	return out
 }
 
-// readOnlyGitCmds are git commands that only read repository state. Editors
-// and agents run them hundreds of times an hour.
-var readOnlyGitCmds = map[string]bool{
-	"rev-parse": true, "status": true, "diff": true, "ls-files": true, "cat-file": true,
-	"for-each-ref": true, "show-ref": true, "symbolic-ref": true, "rev-list": true,
-	"merge-base": true, "check-ignore": true, "var": true,
-}
-
-// readOnlyGit reports whether a git command is read-only plumbing that the
-// bundle omits: the commands in readOnlyGitCmds, `remote` listing or
-// showing remotes, and `config` reads.
-func readOnlyGit(name string, argv []string) bool {
-	if readOnlyGitCmds[name] {
-		return true
-	}
-	if name != "remote" && name != "config" {
-		return false
-	}
-	// Skip argv[0] and git's global options to find the arguments after
-	// the subcommand.
-	var rest []string
-	for i := 1; i < len(argv); i++ {
-		a := argv[i]
-		switch {
-		case a == "-C" || a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
-			i++
-		case strings.HasPrefix(a, "-"):
-		default:
-			rest = argv[i+1:]
-			i = len(argv)
-		}
-	}
-	if name == "remote" {
-		for len(rest) > 0 && (rest[0] == "-v" || rest[0] == "--verbose") {
-			rest = rest[1:]
-		}
-		return len(rest) == 0 || rest[0] == "get-url" || rest[0] == "show"
-	}
-	if len(rest) > 0 && (rest[0] == "get" || rest[0] == "list") {
-		return true
-	}
-	positional := 0
-	for i := 0; i < len(rest); i++ {
-		switch a := rest[i]; a {
-		case "--get", "--get-all", "--get-regexp", "--list", "-l":
-			return true
-		case "-f", "--file", "--blob", "--type", "--default":
-			i++
-		case "--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "--edit", "-e":
-			return false
-		default:
-			if !strings.HasPrefix(a, "-") {
-				positional++
-			}
-		}
-	}
-	return positional == 1
-}
+// readOnlyGit reports whether sync would skip the command. Rows written
+// before sync filtered them are still omitted here.
+func readOnlyGit(name string, argv []string) bool { return gitfilter.ReadOnly(name, argv) }
 
 // write writes the bundle under dir.
 func (b *bundle) write(dir string) error {

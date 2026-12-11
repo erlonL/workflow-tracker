@@ -31,7 +31,7 @@ func TestRetroRetriedNextRun(t *testing.T) {
 			e := setup(t)
 			e.archive(t, long, c.mtime)
 			if c.fail {
-				t.Setenv("FAKE_FAIL", "/retro ")
+				t.Setenv("FAKE_FAIL", observePrefix)
 			}
 			// Run 1: the retro is pending or fails.
 			_ = Run(e.cfg, Options{Since: since0})

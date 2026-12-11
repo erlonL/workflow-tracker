@@ -31,6 +31,9 @@ import (
 // Until means now.
 type Options struct {
 	Since, Until time.Time
+	// Session runs the per-session retros; Synth runs the per-project
+	// sub-runs and the merge. Empty fields leave the CLI default.
+	Session, Synth Model
 }
 
 // Run statuses in run.json.
@@ -46,16 +49,17 @@ const runIDLayout = "20060102T150405Z"
 var nowFunc = time.Now
 
 var (
-	//go:embed prompts/retro.md
-	retroPrompt string
+	//go:embed prompts/observe.md
+	observePrompt string
 	//go:embed prompts/subrun.md
 	subrunPrompt string
 	//go:embed prompts/merge.md
 	mergePrompt string
 )
 
-// citationRe matches record IDs: g-<id>, f-<id>, s-claude-<session-id>, c-<short-hash>.
-var citationRe = regexp.MustCompile(`\b(?:[gf]-[0-9]+|s-claude-[A-Za-z0-9-]*[A-Za-z0-9]|c-[0-9a-f]{4,40})\b`)
+// citationRe matches record IDs: g-<id>, f-<id>, s-claude-<session-id>, with an
+// optional #<event handle> from the session digest, and c-<short-hash>.
+var citationRe = regexp.MustCompile(`\b(?:[gf]-[0-9]+|s-claude-[A-Za-z0-9-]*[A-Za-z0-9](?:#[A-Za-z0-9-]+(?:\.[0-9]+)?)?|c-[0-9a-f]{4,40})\b`)
 
 // sessionIDRe is the session ID form used in retro file names and s- IDs.
 var sessionIDRe = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
@@ -74,12 +78,13 @@ type runRecord struct {
 
 // run holds the state of one analysis run.
 type run struct {
-	cfg          config.Config
-	st           *store.Store
-	now          time.Time
-	since, until time.Time
-	dir          string
-	errs         []stepError
+	cfg            config.Config
+	st             *store.Store
+	now            time.Time
+	since, until   time.Time
+	dir            string
+	session, synth Model
+	errs           []stepError
 }
 
 // Run performs one analysis. It returns an error if the lock is held, the
@@ -120,7 +125,8 @@ func Run(cfg config.Config, opts Options) error {
 		return err
 	}
 
-	r := &run{cfg: cfg, st: st, now: now, since: since, until: until, dir: dir}
+	r := &run{cfg: cfg, st: st, now: now, since: since, until: until, dir: dir,
+		session: opts.Session, synth: opts.Synth}
 	status, err := r.do()
 	if err != nil {
 		r.fail("run", err)
@@ -189,6 +195,7 @@ type session struct {
 	retro     retroState
 	retroPath string
 	retroErr  string
+	eventIDs  []string // event handles of the session digest, for citations
 }
 
 // do runs the steps and returns the status. An error means the run could
@@ -255,7 +262,7 @@ func (r *run) do() (string, error) {
 		}
 		prompt := strings.NewReplacer("{{folder}}", folder, "{{retros}}", r.cfg.RetrosDir(),
 			"{{project}}", project, "{{transcripts}}", r.cfg.TranscriptsDir()).Replace(subrunPrompt)
-		out, err := runClaude(r.dir, addDirs, prompt)
+		out, err := runClaude(r.synth, r.dir, addDirs, prompt)
 		if err != nil {
 			r.fail("subrun "+name, err)
 			failedSubruns = append(failedSubruns, fmt.Sprintf("- sub-run %s: %s", name, strings.Join(strings.Fields(err.Error()), " ")))
@@ -283,7 +290,7 @@ func (r *run) do() (string, error) {
 		}
 	} else {
 		prompt := strings.NewReplacer("{{findings}}", findingsDir, "{{bundle}}", bundleDir).Replace(mergePrompt)
-		out, err := runClaude(r.dir, []string{findingsDir, bundleDir}, prompt)
+		out, err := runClaude(r.synth, r.dir, []string{findingsDir, bundleDir}, prompt)
 		if err != nil {
 			r.fail("merge", err)
 			report = fmt.Sprintf("The merge failed. Per-folder findings are in %s.\n", findingsDir)
@@ -325,6 +332,21 @@ func (r *run) statusWithReport() string {
 // retros makes a retro for each finished session with more than 3 user
 // messages that has none for its current archive size.
 func (r *run) retros(sessions []*session) {
+	// Build every candidate's events first: the slow-tool baseline is the
+	// p90 over all of them.
+	events := map[*session][]transcripts.Event{}
+	var logs [][]transcripts.Event
+	for _, s := range sessions {
+		if s.UserMessages <= 3 {
+			continue
+		}
+		if evs, _, err := transcripts.BuildEvents(s.Path); err == nil {
+			events[s] = evs
+			logs = append(logs, evs)
+		}
+	}
+	baseline := transcripts.SlowBaseline(logs...)
+
 	for _, s := range sessions {
 		if s.UserMessages <= 3 {
 			continue
@@ -334,13 +356,14 @@ func (r *run) retros(sessions []*session) {
 			s.retro, s.retroErr = retroFailed, err.Error()
 			continue
 		}
-		path, err := r.retroFile(s.IndexedSession, fi)
+		path, err := r.retroFile(s.IndexedSession)
 		if err != nil {
 			s.retro, s.retroErr = retroFailed, err.Error()
 			continue
 		}
+		jsonl, _ := r.digestPaths(path)
 		if _, err := os.Stat(path); err == nil {
-			s.retro, s.retroPath = retroDone, path
+			s.retro, s.retroPath, s.eventIDs = retroDone, path, loadEventIDs(jsonl)
 			continue
 		}
 		if fi.ModTime().After(r.now.Add(-2 * time.Hour)) {
@@ -348,11 +371,28 @@ func (r *run) retros(sessions []*session) {
 			continue
 		}
 		abs, err := filepath.Abs(s.Path)
+		var out string
 		if err == nil {
-			var out string
-			out, err = runClaude(r.dir, []string{filepath.Dir(abs)}, strings.TrimSpace(strings.ReplaceAll(retroPrompt, "{{path}}", abs)))
+			evs, ok := events[s]
+			if !ok {
+				_, err = os.Stat(s.Path)
+				if err == nil {
+					err = errors.New("cannot build the session digest")
+				}
+			}
+			var digest string
+			if err == nil {
+				digest, err = r.buildDigest(s, path, evs, baseline, sessions)
+			}
+			if err == nil {
+				prompt := strings.NewReplacer("{{session}}", s.ID, "{{digest}}", digest, "{{transcript}}", abs).Replace(observePrompt)
+				out, err = runClaude(r.session, r.dir, []string{r.cfg.DigestsDir(), filepath.Dir(abs)}, strings.TrimSpace(prompt))
+			}
 			if err == nil {
 				err = writeFile(path, out)
+			}
+			if err == nil {
+				s.eventIDs = loadEventIDs(jsonl)
 			}
 		}
 		if err != nil {
@@ -364,14 +404,6 @@ func (r *run) retros(sessions []*session) {
 	}
 }
 
-// retroFile returns the retro path for a session at the archive size in fi.
-func (r *run) retroFile(s transcripts.IndexedSession, fi os.FileInfo) (string, error) {
-	if !sessionIDRe.MatchString(s.ID) {
-		return "", errors.New("session ID is not usable in a file name")
-	}
-	return filepath.Join(r.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", s.ID, fi.Size())), nil
-}
-
 // retryRetro reports whether a session that ended in the 7 days before the
 // window still has no retro for its current size, because it was pending or
 // failed in an earlier run. Such sessions are retried and, once they have a
@@ -380,11 +412,7 @@ func (r *run) retryRetro(s transcripts.IndexedSession) bool {
 	if s.UserMessages <= 3 || !s.End.Before(r.since) || s.End.Before(r.since.AddDate(0, 0, -7)) {
 		return false
 	}
-	fi, err := os.Stat(s.Path)
-	if err != nil {
-		return true // retros() lists the failure in gaps.md
-	}
-	path, err := r.retroFile(s, fi)
+	path, err := r.retroFile(s)
 	if err != nil {
 		return true
 	}
@@ -449,12 +477,28 @@ func unmatched(report string, ids map[string]bool) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, id := range citationRe.FindAllString(report, -1) {
-		if !ids[id] && !seen[id] {
+		if !ids[id] && !seen[id] && !bareHandleKnown(id, ids) {
 			seen[id] = true
 			out = append(out, id)
 		}
 	}
 	return out
+}
+
+// bareHandleKnown reports whether id is an event citation without the ".N"
+// suffix, such as "s-claude-S#3fa9c21b04", whose handle matches the start of
+// some known "…#3fa9c21b04.N" ID. Models often drop the suffix.
+func bareHandleKnown(id string, ids map[string]bool) bool {
+	i := strings.IndexByte(id, '#')
+	if i < 0 || strings.Contains(id[i:], ".") {
+		return false
+	}
+	for k := range ids {
+		if strings.HasPrefix(k, id+".") {
+			return true
+		}
+	}
+	return false
 }
 
 func acquireLock(path string) (*os.File, error) {

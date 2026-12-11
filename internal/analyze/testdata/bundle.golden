@@ -12,7 +12,7 @@
 == example-project/sessions.md ==
 # Sessions: example-project
 
-- s-claude-9d95da1d-11b0-4c87-b033-467c9c50e349 start=2026-12-08T17:40:45Z end=2026-12-08T18:06:47Z user_messages=4 retro $DATA/retros/9d95da1d-11b0-4c87-b033-467c9c50e349-$SIZE.md
+- s-claude-9d95da1d-11b0-4c87-b033-467c9c50e349 start=2026-12-08T17:40:45Z end=2026-12-08T18:06:47Z user_messages=4 retro $DATA/retros/9d95da1d-11b0-4c87-b033-467c9c50e349-$KEY.md
 - s-claude-a5ca77a2-4ae9-4909-9dad-c45a1550aa48 start=2026-12-08T19:41:51Z end=2026-12-08T20:26:51Z user_messages=2 no retro (3 or fewer user messages)
 == gaps.md ==
 # Gaps

@@ -15,6 +15,7 @@ import (
 
 	"github.com/erlonL/workflow-tracker/internal/config"
 	"github.com/erlonL/workflow-tracker/internal/store"
+	"github.com/erlonL/workflow-tracker/internal/transcripts"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/bundle.golden")
@@ -133,12 +134,34 @@ func read(t *testing.T, p string) string {
 }
 
 func wantArgs(addDirs []string, prompt string) []string {
+	return wantArgsFor(Model{}, addDirs, prompt)
+}
+
+// wantArgsFor is wantArgs with the --model and --effort flags that claudeArgs
+// puts after the --add-dir flags.
+func wantArgsFor(m Model, addDirs []string, prompt string) []string {
 	args := []string{"-p", "--tools", "Read,Grep,Glob", "--disallowedTools", "Bash", "Edit", "Write",
 		"NotebookEdit", "WebFetch", "WebSearch", "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`}
 	for _, d := range addDirs {
 		args = append(args, "--add-dir", d)
 	}
+	if m.Name != "" {
+		args = append(args, "--model", m.Name)
+	}
+	if m.Effort != "" {
+		args = append(args, "--effort", m.Effort)
+	}
 	return append(args, "--permission-mode", "dontAsk", "--no-session-persistence", "--output-format", "text", "--", prompt)
+}
+
+// flagValue returns the argument after the first flag in args.
+func flagValue(args []string, flag string) string {
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == flag {
+			return args[i+1]
+		}
+	}
+	return ""
 }
 
 // prompt returns the last argument (after "--").
@@ -195,7 +218,7 @@ func TestRunnerFailures(t *testing.T) {
 	e := setup(t)
 	dir := t.TempDir()
 
-	out, err := runClaude(dir, []string{"/a", "/b"}, "hello ok")
+	out, err := runClaude(Model{}, dir, []string{"/a", "/b"}, "hello ok")
 	if err != nil || out != "fake output\n" {
 		t.Fatalf("ok run = %q, %v", out, err)
 	}
@@ -210,17 +233,17 @@ func TestRunnerFailures(t *testing.T) {
 	t.Setenv("FAKE_FAIL", "mode-fail")
 	t.Setenv("FAKE_EMPTY", "mode-empty")
 	t.Setenv("FAKE_SLEEP", "mode-sleep")
-	if _, err := runClaude(dir, nil, "mode-fail"); err == nil || !strings.Contains(err.Error(), "boom") {
+	if _, err := runClaude(Model{}, dir, nil, "mode-fail"); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Errorf("non-zero exit: err = %v", err)
 	}
-	if _, err := runClaude(dir, nil, "mode-empty"); err == nil || !strings.Contains(err.Error(), "empty") {
+	if _, err := runClaude(Model{}, dir, nil, "mode-empty"); err == nil || !strings.Contains(err.Error(), "empty") {
 		t.Errorf("empty output: err = %v", err)
 	}
 	old := runTimeout
 	runTimeout = 200 * time.Millisecond
 	t.Cleanup(func() { runTimeout = old })
 	start := time.Now()
-	if _, err := runClaude(dir, nil, "mode-sleep"); err == nil || !strings.Contains(err.Error(), "timed out") {
+	if _, err := runClaude(Model{}, dir, nil, "mode-sleep"); err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Errorf("timeout: err = %v", err)
 	}
 	if d := time.Since(start); d > 3*time.Second {
@@ -287,10 +310,34 @@ func TestEmptyWindow(t *testing.T) {
 	}
 }
 
+// observePrefix starts the per-session retro prompt (prompts/observe.md).
+const observePrefix = "You are recording observations"
+
+// retroPath returns the retro path the run would use for the archived
+// transcript at p.
+func (e env) retroPath(t *testing.T, p string) string {
+	t.Helper()
+	sess, err := transcripts.ParseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.OpenReadOnly(e.cfg.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r := &run{cfg: e.cfg, st: st}
+	path, err := r.retroFile(transcripts.IndexedSession{Session: sess, Path: p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func retroCalls(calls []call) []call {
 	var out []call
 	for _, c := range calls {
-		if strings.HasPrefix(c.prompt(), "/retro ") {
+		if strings.HasPrefix(c.prompt(), observePrefix) {
 			out = append(out, c)
 		}
 	}
@@ -336,11 +383,10 @@ func TestRetroSelection(t *testing.T) {
 		}
 	})
 
-	t.Run("already has a retro for its size", func(t *testing.T) {
+	t.Run("already has a retro for its key", func(t *testing.T) {
 		e := setup(t)
 		p := e.archive(t, long, oldMtime)
-		fi, _ := os.Stat(p)
-		retro := filepath.Join(e.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", longID, fi.Size()))
+		retro := e.retroPath(t, p)
 		if err := os.WriteFile(retro, []byte("old retro\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -356,11 +402,10 @@ func TestRetroSelection(t *testing.T) {
 		}
 	})
 
-	t.Run("size changed", func(t *testing.T) {
+	t.Run("key changed", func(t *testing.T) {
 		e := setup(t)
 		p := e.archive(t, long, oldMtime)
-		fi, _ := os.Stat(p)
-		stale := filepath.Join(e.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", longID, fi.Size()-100))
+		stale := filepath.Join(e.cfg.RetrosDir(), longID+"-000000000000.md")
 		if err := os.WriteFile(stale, []byte("old retro\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -371,10 +416,19 @@ func TestRetroSelection(t *testing.T) {
 		if len(rc) != 1 {
 			t.Fatalf("%d retro calls, want 1", len(rc))
 		}
-		if want := wantArgs([]string{filepath.Dir(p)}, "/retro "+p); !reflect.DeepEqual(rc[0].args, want) {
+		retro := e.retroPath(t, p)
+		_, digest := (&run{cfg: e.cfg}).digestPaths(retro)
+		if want := wantArgs([]string{e.cfg.DigestsDir(), filepath.Dir(p)}, rc[0].prompt()); !reflect.DeepEqual(rc[0].args, want) {
 			t.Errorf("retro args = %q\nwant %q", rc[0].args, want)
 		}
-		retro := filepath.Join(e.cfg.RetrosDir(), fmt.Sprintf("%s-%d.md", longID, fi.Size()))
+		for _, want := range []string{digest, longID, p} {
+			if !strings.Contains(rc[0].prompt(), want) {
+				t.Errorf("retro prompt lacks %q", want)
+			}
+		}
+		if !strings.Contains(read(t, digest), "<untrusted-session-data>") {
+			t.Errorf("digest %s is not rendered", digest)
+		}
 		if got := read(t, retro); got != "fake output\n" {
 			t.Errorf("retro = %q", got)
 		}
@@ -382,6 +436,90 @@ func TestRetroSelection(t *testing.T) {
 			t.Errorf("retro mode = %v", fi.Mode())
 		}
 	})
+}
+
+// TestObserveRun runs the per-session observe prompt on a fixture session with
+// a model and effort set for each step. It checks the CLI flags and prompt of
+// the observe call, where its retro and digest files go, and that a second run
+// with the same window does not call the CLI for the session again.
+func TestObserveRun(t *testing.T) {
+	const long = "session-plan-continuation.jsonl" // 4 user messages
+	const longID = "9d95da1d-11b0-4c87-b033-467c9c50e349"
+	session := Model{Name: "haiku", Effort: "low"}
+	synth := Model{Name: "sonnet", Effort: "high"}
+	opts := Options{Since: since0, Session: session, Synth: synth}
+
+	e := setup(t)
+	p := e.archive(t, long, oldMtime)
+	if err := Run(e.cfg, opts); err != nil {
+		t.Fatal(err)
+	}
+
+	// Run 1: observe, the sub-run for example-project, then the merge.
+	calls := e.calls(t)
+	if len(calls) != 3 {
+		t.Fatalf("%d CLI calls, want 3", len(calls))
+	}
+	obs := retroCalls(calls)
+	if len(obs) != 1 {
+		t.Fatalf("%d observe calls, want 1", len(obs))
+	}
+	c := obs[0]
+	if strings.Contains(c.prompt(), "{{") || strings.HasPrefix(c.prompt(), "/retro") {
+		t.Errorf("observe prompt not filled in: %q", c.prompt())
+	}
+	retro := e.retroPath(t, p)
+	digestJSONL, digest := (&run{cfg: e.cfg}).digestPaths(retro)
+	if want := wantArgsFor(session, []string{e.cfg.DigestsDir(), filepath.Dir(p)}, c.prompt()); !reflect.DeepEqual(c.args, want) {
+		t.Errorf("observe args = %q\nwant %q", c.args, want)
+	}
+	for _, other := range calls {
+		if strings.HasPrefix(other.prompt(), observePrefix) {
+			continue
+		}
+		if v := flagValue(other.args, "--model"); v != synth.Name {
+			t.Errorf("sub-run or merge --model = %q, want %q", v, synth.Name)
+		}
+		if v := flagValue(other.args, "--effort"); v != synth.Effort {
+			t.Errorf("sub-run or merge --effort = %q, want %q", v, synth.Effort)
+		}
+	}
+
+	// Files: one retro under retros/, one digest pair under digests/.
+	if got, _ := filepath.Glob(filepath.Join(e.cfg.RetrosDir(), longID+"-*.md")); len(got) != 1 || got[0] != retro {
+		t.Errorf("retros = %v, want [%s]", got, retro)
+	}
+	for _, f := range []string{digest, digestJSONL} {
+		if filepath.Dir(f) != e.cfg.DigestsDir() {
+			t.Errorf("%s is not under digests/", f)
+		}
+		read(t, f)
+	}
+	if got := read(t, retro); got != "fake output\n" {
+		t.Errorf("retro = %q", got)
+	}
+
+	// Run 2, a day later, same window. The session has its retro for its
+	// key, so no call names it and the run lists the cached retro.
+	now1 := now0.Add(24 * time.Hour)
+	setNow(t, now1)
+	before := len(calls)
+	if err := Run(e.cfg, opts); err != nil {
+		t.Fatal(err)
+	}
+	for _, again := range e.calls(t)[before:] {
+		if strings.HasPrefix(again.prompt(), observePrefix) || strings.Contains(again.prompt(), longID) ||
+			strings.Contains(strings.Join(again.args, "\x00"), digest) {
+			t.Errorf("second run called the CLI for the cached session: %q", again.args)
+		}
+	}
+	s := read(t, filepath.Join(runDir(e.cfg, now1), "bundle", "example-project", "sessions.md"))
+	if !strings.Contains(s, "retro "+retro) {
+		t.Errorf("run 2 sessions.md does not name the cached retro %s: %s", retro, s)
+	}
+	if got := read(t, retro); got != "fake output\n" {
+		t.Errorf("cached retro changed: %q", got)
+	}
 }
 
 // seedGolden builds the data folder used by the golden, partial, and citation tests.
@@ -451,7 +589,7 @@ func TestGoldenBundle(t *testing.T) {
 	}
 	dir := runDir(e.cfg, now0)
 
-	// Bundle contents, with temp paths and the size-dependent retro name normalized.
+	// Bundle contents, with temp paths and the key-dependent retro name normalized.
 	var sb strings.Builder
 	bundleDir := filepath.Join(dir, "bundle")
 	err := filepath.WalkDir(bundleDir, func(p string, d os.DirEntry, err error) error {
@@ -465,9 +603,12 @@ func TestGoldenBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fi, _ := os.Stat(longPath)
-	got := strings.NewReplacer(e.cfg.DataDir, "$DATA", e.root, "$ROOT",
-		fmt.Sprintf("-%d.md", fi.Size()), "-$SIZE.md").Replace(sb.String())
+	sess, err := transcripts.ParseFile(longPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(e.retroPath(t, longPath)), sess.ID), ".md")
+	got := strings.NewReplacer(e.cfg.DataDir, "$DATA", e.root, "$ROOT", key+".md", "-$KEY.md").Replace(sb.String())
 	golden := filepath.Join("testdata", "bundle.golden")
 	if *update {
 		if err := os.MkdirAll("testdata", 0o755); err != nil {
@@ -494,7 +635,7 @@ func TestGoldenBundle(t *testing.T) {
 			t.Errorf("cwd = %q, stdin = %q", c.cwd, c.stdin)
 		}
 	}
-	if want := wantArgs([]string{filepath.Dir(longPath)}, "/retro "+longPath); !reflect.DeepEqual(calls[0].args, want) {
+	if want := wantArgs([]string{e.cfg.DigestsDir(), filepath.Dir(longPath)}, calls[0].prompt()); !reflect.DeepEqual(calls[0].args, want) {
 		t.Errorf("retro args = %q", calls[0].args)
 	}
 	subDirs := [][]string{
