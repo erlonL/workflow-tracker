@@ -1,13 +1,30 @@
-# Workflow Tracker
+<h1 align="center">Workflow Tracker</h1>
 
-A Linux tool that records development activity (Claude Code sessions, Git commands, GNOME window focus) and has an agent review it weekly.
+<p align="center">
+  <b>Your agents forget. So do you.</b><br>
+  Window focus, Git and Claude Code sessions, merged into one timeline, with the friction flagged and the pain points cited.
+</p>
+
+<p align="center">
+  <a href="https://erlonl.github.io/workflow-tracker/"><img src="assets/readme/timeline.gif" alt="Scroll animation: three signals merge into one session timeline, friction is flagged, and an observation cites the rows as evidence" width="820"></a><br>
+  <sub>All data in the animation is mocked. <a href="https://erlonl.github.io/workflow-tracker/">Scroll through it on the site</a>.</sub>
+</p>
+
+A Linux tool that records development activity (Claude Code sessions, Git commands, GNOME window focus) and has an agent review it weekly. It never applies a suggestion. You decide.
+
+## Why
+
+You direct most of your work through coding agents. What you asked, what you corrected and what you repeated is scattered across transcripts, repos and memory. Claude Code deletes its transcripts after 30 days, Git records commits but not the conversation behind them, and nothing records which app you were in. Without a record, an improvement agent can only give generic advice. With one, it can say "you re-explained this rule in five sessions" and point at the evidence.
 
 ## How it works
 
-- A GNOME Shell extension appends window-focus events (app IDs only) to a focus file.
-- Git writes Trace2 events to a file through the global `trace2.eventTarget` setting.
-- `workflow-tracker sync` runs every 15 minutes: it rotates both files, ingests them into SQLite, and copies Claude Code transcripts.
-- `workflow-tracker analyze` runs weekly: it builds a bundle of the window's activity and runs the `/retro` skill through the `claude` CLI to write a report.
+1. **Capture.** A GNOME Shell extension appends window-focus events (app IDs only). Git writes Trace2 events through the global `trace2.eventTarget` setting. Claude Code transcripts are copied before they expire.
+2. **Merge.** `workflow-tracker sync` runs every 15 minutes: it rotates both files, ingests them into SQLite and copies transcripts. For each session a script builds a digest, a timeline table of what you and the agent did, with the focused app beside it. A digest is 13–22 KB where the raw transcript is 2.2–6.6 MB.
+3. **Flag.** The digest lists heuristic signals: retries, corrections, rephrasings, loops, re-reads, interrupts, slow steps and long idle gaps.
+4. **Observe.** `workflow-tracker analyze` runs weekly. An agent reads each digest and records pain points, each with evidence cited by row id, a cause and an intent. It gives no recommendations at this stage.
+5. **Report.** A merge pass looks for pain points that recur across sessions and writes `report.md`, with suggestions, evidence and how you would tell a change helped. Missing data is reported as a gap, not as inactivity.
+
+Secrets and personal details are scrubbed before anything is sent to the agent. Everything else stays on your machine. The details and numbers are in [docs/evaluation/digest-observe.md](docs/evaluation/digest-observe.md).
 
 ## Panel icon
 
@@ -15,7 +32,7 @@ The extension adds a dot to the top bar. It is blue while a sync runs, green whi
 
 ## Requirements
 
-Go, Git, systemd (user session), GNOME Shell 46, and the `claude` CLI with the `/retro` skill for `analyze`.
+Go, Git, systemd (user session), GNOME Shell 46, and the `claude` CLI for `analyze`.
 
 ## Build and install
 
@@ -44,7 +61,7 @@ make install
 
 ## Where things live
 
-- Data: `$XDG_DATA_HOME/workflow-tracker` (default `~/.local/share/workflow-tracker`): `tracker.db`, `focus/`, `trace2/`, `transcripts/`, `retros/`, `reports/`.
+- Data: `$XDG_DATA_HOME/workflow-tracker` (default `~/.local/share/workflow-tracker`): `tracker.db`, `focus/`, `trace2/`, `transcripts/`, `digests/`, `reports/`.
 - Settings: `$XDG_CONFIG_HOME/workflow-tracker/config.json`, with one key, `code_root` (default `~/Documents/Code`).
 - Units: `~/.config/systemd/user/`. Extension: `~/.local/share/gnome-shell/extensions/workflow-tracker@erlonl/`.
 
@@ -55,3 +72,5 @@ make install
 - [Agent and Git activity research](docs/research/agent-and-git-activity.md)
 - [MVP verification results](docs/research/mvp-verification.md)
 - [Review reports](docs/reviews/)
+- [Digest and observe evaluation](docs/evaluation/digest-observe.md)
+- [Animation site source](site/) (`npm run dev` to preview, `npm run record` to regenerate the README loop)

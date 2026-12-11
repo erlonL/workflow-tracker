@@ -1,1 +1,3 @@
 bin/
+site/node_modules/
+site/dist/
