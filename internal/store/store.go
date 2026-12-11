@@ -365,6 +365,37 @@ func (s *Store) FocusEvents(since, until time.Time) ([]FocusEvent, error) {
 	return out, rows.Err()
 }
 
+// FocusEventsWithLead returns FocusEvents(since, until) preceded by the last
+// event before since, if any, so the caller knows which app was in focus when
+// the window opened.
+func (s *Store) FocusEventsWithLead(since, until time.Time) ([]FocusEvent, error) {
+	var lead []FocusEvent
+	rows, err := s.db.Query(`SELECT id, observed_at, kind, app_id FROM focus_events
+		WHERE observed_at < ? ORDER BY observed_at DESC, id DESC LIMIT 1`, enc(since))
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var e FocusEvent
+		var at int64
+		var app sql.NullString
+		if err := rows.Scan(&e.ID, &at, &e.Kind, &app); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		e.ObservedAt = dec(at)
+		if app.Valid {
+			e.AppID = &app.String
+		}
+		lead = append(lead, e)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	in, err := s.FocusEvents(since, until)
+	return append(lead, in...), err
+}
+
 // GitCommands returns git commands with since <= started_at < until, oldest first.
 func (s *Store) GitCommands(since, until time.Time) ([]GitCommand, error) {
 	rows, err := s.db.Query(`SELECT id, sid, repo_path, argv_redacted, cmd_name, started_at, ended_at, exit_code

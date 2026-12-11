@@ -33,6 +33,7 @@ func TestDefaults(t *testing.T) {
 		cfg.Trace2Dir():      "trace2",
 		cfg.TranscriptsDir(): "transcripts",
 		cfg.RetrosDir():      "retros",
+		cfg.DigestsDir():     "digests",
 		cfg.ReportsDir():     "reports",
 	}
 	for got, name := range paths {
@@ -97,7 +98,7 @@ func TestEnsureDataDirs(t *testing.T) {
 	if err := cfg.EnsureDataDirs(); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []string{cfg.DataDir, cfg.FocusDir(), cfg.Trace2Dir(), cfg.TranscriptsDir(), cfg.RetrosDir(), cfg.ReportsDir()} {
+	for _, d := range []string{cfg.DataDir, cfg.FocusDir(), cfg.Trace2Dir(), cfg.TranscriptsDir(), cfg.RetrosDir(), cfg.DigestsDir(), cfg.ReportsDir()} {
 		fi, err := os.Stat(d)
 		if err != nil {
 			t.Fatal(err)

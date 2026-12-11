@@ -132,6 +132,30 @@ func TestFocusEventsRoundTripAndRange(t *testing.T) {
 	}
 }
 
+func TestFocusEventsWithLead(t *testing.T) {
+	s, _ := openRW(t)
+	var ids []int64
+	for _, e := range []FocusEvent{
+		{ObservedAt: t0.Add(-time.Hour), Kind: "focus", AppID: ptr("a")},
+		{ObservedAt: t0.Add(-time.Minute), Kind: "focus", AppID: ptr("b")},
+		{ObservedAt: t0.Add(time.Minute), Kind: "focus", AppID: ptr("c")},
+	} {
+		id, err := s.InsertFocusEvent(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	got, err := s.FocusEventsWithLead(t0, t0.Add(time.Hour))
+	if err != nil || len(got) != 2 || got[0].ID != ids[1] || got[1].ID != ids[2] {
+		t.Errorf("with lead = %+v, %v; want ids %v", got, err, ids[1:])
+	}
+	got, err = s.FocusEventsWithLead(t0.Add(-2*time.Hour), t0.Add(-30*time.Minute))
+	if err != nil || len(got) != 1 || got[0].ID != ids[0] {
+		t.Errorf("no lead = %+v, %v", got, err)
+	}
+}
+
 func TestGitCommandsRoundTripAndRange(t *testing.T) {
 	s, _ := openRW(t)
 	in := []GitCommand{

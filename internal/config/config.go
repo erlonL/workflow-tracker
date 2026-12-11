@@ -114,12 +114,15 @@ func (c Config) TranscriptsDir() string { return filepath.Join(c.DataDir, "trans
 // RetrosDir returns the retro directory.
 func (c Config) RetrosDir() string { return filepath.Join(c.DataDir, "retros") }
 
+// DigestsDir returns the session digest directory.
+func (c Config) DigestsDir() string { return filepath.Join(c.DataDir, "digests") }
+
 // ReportsDir returns the reports directory.
 func (c Config) ReportsDir() string { return filepath.Join(c.DataDir, "reports") }
 
 // EnsureDataDirs creates the data directory and its subdirectories with mode 0700.
 func (c Config) EnsureDataDirs() error {
-	for _, d := range []string{c.DataDir, c.FocusDir(), c.Trace2Dir(), c.TranscriptsDir(), c.RetrosDir(), c.ReportsDir()} {
+	for _, d := range []string{c.DataDir, c.FocusDir(), c.Trace2Dir(), c.TranscriptsDir(), c.RetrosDir(), c.DigestsDir(), c.ReportsDir()} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return err
 		}
