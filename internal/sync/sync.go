@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/erlonL/workflow-tracker/internal/config"
+	"github.com/erlonL/workflow-tracker/internal/gitfilter"
 	"github.com/erlonL/workflow-tracker/internal/redact"
 	"github.com/erlonL/workflow-tracker/internal/store"
 	"github.com/erlonL/workflow-tracker/internal/transcripts"
@@ -211,7 +212,8 @@ type trace2Event struct {
 
 // parseTrace2 joins the start, def_repo, cmd_name and exit events of each
 // top-level command (sid without "/") and keeps commands that have a start
-// event and a def_repo worktree under codeRoot. If a command has several
+// event and a def_repo worktree under codeRoot, except read-only commands
+// (gitfilter.ReadOnly). If a command has several
 // cmd_name events (aliases), the last one wins.
 func parseTrace2(r io.Reader, codeRoot string) ([]store.GitCommand, error) {
 	bySID := map[string]*store.GitCommand{}
@@ -262,6 +264,9 @@ func parseTrace2(r io.Reader, codeRoot string) ([]store.GitCommand, error) {
 			continue
 		}
 		if _, ok := transcripts.Project(c.RepoPath, codeRoot); !ok {
+			continue
+		}
+		if gitfilter.ReadOnly(c.CmdName, c.ArgvRedacted) {
 			continue
 		}
 		out = append(out, *c)

@@ -208,14 +208,15 @@ func writeTrace2Sample(t *testing.T, e env) {
 
 func TestTrace2Ingest(t *testing.T) {
 	// The sample's worktrees are all /tmp/scratch/repo, which must be below
-	// the root (a worktree equal to the root does not count).
+	// the root (a worktree equal to the root does not count). The sample's four
+	// `status` commands are read-only and must not be stored.
 	e := setup(t, "/tmp/scratch")
 	writeTrace2Sample(t, e)
 	e.run(t, t1)
 
 	cmds := gitCommands(t, e.st)
-	if len(cmds) != 11 {
-		t.Fatalf("got %d commands, want 10 from the sample + 1 extra: %+v", len(cmds), cmds)
+	if len(cmds) != 7 {
+		t.Fatalf("got %d commands, want 6 non-read-only from the sample + 1 extra: %+v", len(cmds), cmds)
 	}
 	var codes []int
 	names := map[string]int{}
@@ -244,15 +245,15 @@ func TestTrace2Ingest(t *testing.T) {
 		names[c.CmdName]++
 	}
 	sort.Ints(codes)
-	if want := []int{0, 0, 0, 0, 0, 0, 0, 0, 1, 128}; !reflect.DeepEqual(codes, want) {
+	if want := []int{0, 0, 0, 0, 1, 128}; !reflect.DeepEqual(codes, want) {
 		t.Errorf("exit codes = %v, want %v", codes, want)
 	}
-	if want := map[string]int{"status": 4, "log": 2, "checkout": 2, "_run_shell_alias_": 2}; !reflect.DeepEqual(names, want) {
+	if want := map[string]int{"log": 2, "checkout": 2, "_run_shell_alias_": 2}; !reflect.DeepEqual(names, want) {
 		t.Errorf("cmd names = %v, want %v", names, want)
 	}
 	first := cmds[0]
-	if first.SID != "20261208T205149.859914Z-H9e1ce521-P00024a00" ||
-		!first.StartedAt.Equal(time.Date(2026, 12, 8, 20, 51, 49, 860060000, time.UTC)) {
+	if first.SID != "20261208T205149.862678Z-H9e1ce521-P00024a03" ||
+		!first.StartedAt.Equal(time.Date(2026, 12, 8, 20, 51, 49, 862879000, time.UTC)) {
 		t.Errorf("first command = %+v", first)
 	}
 }
@@ -267,8 +268,8 @@ func TestTrace2IngestSameFileTwice(t *testing.T) {
 	e.run(t, t2)
 
 	cmds := gitCommands(t, e.st)
-	if len(cmds) != 11 {
-		t.Fatalf("got %d commands, want 11", len(cmds))
+	if len(cmds) != 7 {
+		t.Fatalf("got %d commands, want 7", len(cmds))
 	}
 	seen := map[string]bool{}
 	for _, c := range cmds {
@@ -292,6 +293,28 @@ func TestTrace2IngestNoMatch(t *testing.T) {
 				t.Errorf("ingested file not deleted: %v", left)
 			}
 		})
+	}
+}
+
+// The readonly fixture has status, rev-parse and diff commands, all valid
+// under the root, next to commit, push and checkout. Only the last three may
+// survive parseTrace2, in first-seen order.
+func TestParseTrace2DropsReadOnlyCommands(t *testing.T) {
+	f, err := os.Open(filepath.Join("testdata", "trace2", "readonly.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	cmds, err := parseTrace2(f, "/tmp/scratch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range cmds {
+		got = append(got, c.CmdName)
+	}
+	if want := []string{"commit", "push", "checkout"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kept commands = %v, want %v", got, want)
 	}
 }
 
