@@ -29,6 +29,29 @@ type Record struct {
 	Denied bool
 	// ResultAgentID is the agentId of the subagent a tool result started.
 	ResultAgentID string
+	// MessageID identifies the API reply. One reply spans several records
+	// that repeat the same Tokens, so count it once per MessageID.
+	MessageID string
+	// Tokens is the reply's input, cache-write and output tokens. Cache reads
+	// are left out.
+	Tokens int
+	// Skill is the skill Claude Code attributes the reply to, if any.
+	Skill string
+}
+
+// IsPrompt reports whether r, a main-transcript record, is a prompt typed by
+// the user.
+func (r Record) IsPrompt() bool {
+	if r.Type != "user" || r.Meta || r.Sidechain {
+		return false
+	}
+	text := r.Text
+	for _, b := range r.Blocks {
+		if b.Type == "text" {
+			text += b.Text
+		}
+	}
+	return isPromptText(strings.TrimLeft(text, " \t\r\n"))
 }
 
 // Block is one content block of a message.
@@ -54,6 +77,7 @@ type rawRecord struct {
 	DenialKind    string          `json:"toolDenialKind"`
 	Message       json.RawMessage `json:"message"`
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
+	Skill         string          `json:"attributionSkill"`
 }
 
 type rawBlock struct {
@@ -119,13 +143,21 @@ func parseRecord(n int, b []byte) (Record, bool, error) {
 		rec.ResultAgentID = tur.AgentID
 	}
 	var msg struct {
+		ID      string          `json:"id"`
 		Content json.RawMessage `json:"content"`
+		Usage   struct {
+			Input      int `json:"input_tokens"`
+			CacheWrite int `json:"cache_creation_input_tokens"`
+			Output     int `json:"output_tokens"`
+		} `json:"usage"`
 	}
 	if len(l.Message) > 0 {
 		if err := json.Unmarshal(l.Message, &msg); err != nil {
 			return Record{}, false, err
 		}
 	}
+	rec.MessageID, rec.Skill = msg.ID, l.Skill
+	rec.Tokens = msg.Usage.Input + msg.Usage.CacheWrite + msg.Usage.Output
 	c := bytes.TrimSpace(msg.Content)
 	switch {
 	case len(c) == 0 || string(c) == "null":
