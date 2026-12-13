@@ -6,7 +6,7 @@ Inputs (read-only):
 
 Write report.md as Markdown:
 1. A short summary of the window.
-2. Suggestions, most useful first. They target instructions re-explained across sessions, recurring corrections, repeated manual steps between tools, and work that stalls between sessions. Each suggestion has:
+2. A `## Suggestions` section, most useful first, each under a `### N. Title` heading numbered from 1. They target instructions re-explained across sessions, recurring corrections, repeated manual steps between tools, and work that stalls between sessions. Each suggestion has:
    - Evidence: the record IDs it rests on.
    - Proposed change.
    - How to tell it helped.
