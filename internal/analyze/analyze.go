@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,6 +22,7 @@ import (
 	"time"
 
 	"github.com/erlonL/workflow-tracker/internal/config"
+	"github.com/erlonL/workflow-tracker/internal/gitrepo"
 	"github.com/erlonL/workflow-tracker/internal/store"
 	"github.com/erlonL/workflow-tracker/internal/transcripts"
 )
@@ -426,35 +426,17 @@ type commit struct {
 }
 
 // commits runs git log for each repository under the code root and returns
-// the commits in the window by project. A directory with a .git directory is
-// a repository and is not descended into. A .git file (a linked worktree or
-// submodule) is skipped: its branches are in the main repository.
+// the commits in the window by project.
 func (r *run) commits() map[string][]commit {
 	out := map[string][]commit{}
 	root := r.cfg.CodeRoot
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == root {
-				return err
-			}
-			return nil // unreadable subdirectory
-		}
-		if !d.IsDir() || p == root {
-			return nil
-		}
-		fi, err := os.Lstat(filepath.Join(p, ".git"))
-		switch {
-		case err != nil:
-			return nil
-		case !fi.IsDir():
-			return filepath.SkipDir
-		}
+	err := gitrepo.Walk(root, func(p string) {
 		project, _ := transcripts.Project(p, root)
 		lines, err := gitLog(p, r.since, r.until)
 		if err != nil {
 			rel, _ := filepath.Rel(root, p)
 			r.fail("commits "+rel, err)
-			return filepath.SkipDir
+			return
 		}
 		for _, l := range lines {
 			f := strings.SplitN(l, "\t", 4)
@@ -463,7 +445,6 @@ func (r *run) commits() map[string][]commit {
 			}
 			out[project] = append(out[project], commit{hash: f[0], date: f[1], author: f[2], subject: f[3]})
 		}
-		return filepath.SkipDir
 	})
 	if err != nil {
 		r.fail("commits", err)
