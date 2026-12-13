@@ -9,16 +9,18 @@ var readOnlyCmds = map[string]bool{
 	"rev-parse": true, "status": true, "diff": true, "ls-files": true, "cat-file": true,
 	"for-each-ref": true, "show-ref": true, "symbolic-ref": true, "rev-list": true,
 	"merge-base": true, "check-ignore": true, "var": true,
+	"log": true, "show": true, "blame": true,
 }
 
 // ReadOnly reports whether a git command is read-only plumbing that the
 // tracker does not record: the commands in readOnlyCmds, `remote` listing or
-// showing remotes, and `config` reads.
+// showing remotes, `stash list` and `stash show`, `worktree list`, and
+// `config` reads.
 func ReadOnly(name string, argv []string) bool {
 	if readOnlyCmds[name] {
 		return true
 	}
-	if name != "remote" && name != "config" {
+	if name != "remote" && name != "config" && name != "stash" && name != "worktree" {
 		return false
 	}
 	// Skip argv[0] and git's global options to find the arguments after
@@ -35,7 +37,12 @@ func ReadOnly(name string, argv []string) bool {
 			i = len(argv)
 		}
 	}
-	if name == "remote" {
+	switch name {
+	case "stash":
+		return len(rest) > 0 && (rest[0] == "list" || rest[0] == "show")
+	case "worktree":
+		return len(rest) > 0 && rest[0] == "list"
+	case "remote":
 		for len(rest) > 0 && (rest[0] == "-v" || rest[0] == "--verbose") {
 			rest = rest[1:]
 		}

@@ -564,7 +564,7 @@ func (e env) seedGolden(t *testing.T) (longPath string) {
 				StartedAt: at(21, 25), EndedAt: ptr(at(21, 25)), ExitCode: ptr(1)},
 			{SID: "3", RepoPath: filepath.Join(e.root, "other"), ArgvRedacted: []string{"git", "fetch"}, CmdName: "fetch",
 				StartedAt: at(21, 40)},
-			{SID: "4", RepoPath: "/elsewhere", ArgvRedacted: []string{"git", "log"}, CmdName: "log",
+			{SID: "4", RepoPath: "/elsewhere", ArgvRedacted: []string{"git", "init"}, CmdName: "init",
 				StartedAt: at(21, 45), EndedAt: ptr(at(21, 45)), ExitCode: ptr(0)},
 			{SID: "5", RepoPath: repo, ArgvRedacted: []string{"git", "status"}, CmdName: "status", // omitted
 				StartedAt: at(21, 50), EndedAt: ptr(at(21, 50)), ExitCode: ptr(0)},

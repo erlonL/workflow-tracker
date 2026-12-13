@@ -51,8 +51,8 @@ func TestReadOnlyGit(t *testing.T) {
 		{"config", []string{"git", "config", "--edit"}, false},
 		{"commit", []string{"git", "commit", "-m", "x"}, false},
 		{"push", []string{"git", "push"}, false},
-		{"log", []string{"git", "log"}, false},
-		{"show", []string{"git", "show"}, false},
+		{"log", []string{"git", "log"}, true},
+		{"show", []string{"git", "show"}, true},
 	}
 	for _, c := range cases {
 		if got := readOnlyGit(c.name, c.argv); got != c.omit {

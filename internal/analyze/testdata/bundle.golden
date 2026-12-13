@@ -54,7 +54,7 @@
 == unassigned/git.md ==
 # Git commands: unassigned
 
-- g-4 2026-12-08T21:45:00Z exit=0 log ["git","log"]
+- g-4 2026-12-08T21:45:00Z exit=0 init ["git","init"]
 == unassigned/sessions.md ==
 # Sessions: unassigned
 
