@@ -45,7 +45,7 @@ make install
 
 - copies the binary to `~/.local/bin/workflow-tracker`;
 - sets global `trace2.eventTarget` if it is unset (if it points elsewhere, it prints both values and leaves it);
-- writes four systemd user units (`workflow-tracker-sync.{service,timer}`, `workflow-tracker-analyze.{service,timer}`) and enables both timers;
+- writes the systemd user units (`workflow-tracker-{sync,analyze,decisions}.{service,timer}`) and enables the three timers;
 - copies the GNOME extension and prints the command to enable it. A new extension needs a log out and in on Wayland.
 
 ## Commands
@@ -55,6 +55,8 @@ make install
 | `workflow-tracker sync` | Ingest focus and Trace2 files, copy transcripts |
 | `workflow-tracker status` | Show last sync, newest focus and transcript activity, Trace2 wiring, last analysis, timer state |
 | `workflow-tracker analyze [--since DATE] [--until DATE]` | Run the analysis; the window defaults to the end of the last successful run |
+| `workflow-tracker accept N [--report ID]` | Record suggestion N of the newest report as a decision: an agent writes the entry and picks how to measure it. It does not apply the change |
+| `workflow-tracker decisions [--dir DIR]` | Measure whether the decisions in `site/decisions/decisions.json` are followed and write `metrics.json` beside it, daily at 21:00 as well. It feeds the [decisions page](https://erlonl.github.io/workflow-tracker/decisions/) |
 | `workflow-tracker install` / `uninstall` | Put the pieces in place or take them out |
 
 `uninstall` removes the units, binary and extension, and unsets `trace2.eventTarget` only if it still points at the tracker. It keeps your data.

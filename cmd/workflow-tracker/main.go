@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/erlonL/workflow-tracker/internal/analyze"
 	"github.com/erlonL/workflow-tracker/internal/config"
+	"github.com/erlonL/workflow-tracker/internal/decisions"
 	"github.com/erlonL/workflow-tracker/internal/install"
 	"github.com/erlonL/workflow-tracker/internal/redact"
 	"github.com/erlonL/workflow-tracker/internal/store"
@@ -21,6 +23,8 @@ const usage = `usage:
   workflow-tracker sync
   workflow-tracker analyze [--since DATE] [--until DATE] [--model M] [--effort E]
                            [--synth-model M] [--synth-effort E]
+  workflow-tracker decisions [--dir DIR]
+  workflow-tracker accept N [--report ID] [--dir DIR] [--model M]
   workflow-tracker status
   workflow-tracker install
   workflow-tracker uninstall
@@ -38,6 +42,10 @@ func main() {
 		err = runSync()
 	case cmd == "analyze":
 		err = runAnalyze(os.Args[2:])
+	case cmd == "accept" && len(os.Args) > 2:
+		err = runAccept(os.Args[2], os.Args[3:])
+	case cmd == "decisions":
+		err = runDecisions(os.Args[2:])
 	case (cmd == "status" || cmd == "install" || cmd == "uninstall") && len(os.Args) == 2:
 		err = runInstall(cmd)
 	default:
@@ -80,10 +88,72 @@ func runAnalyze(args []string) error {
 		return err
 	}
 	// Scrub the user's own git name from prompts and replies.
-	if out, err := exec.Command("git", "config", "--get", "user.name").Output(); err == nil {
-		redact.SetLiterals(strings.TrimSpace(string(out)))
-	}
+	redact.SetLiterals(gitConfig("user.name"))
 	return analyze.Run(cfg, opts)
+}
+
+// gitConfig returns a git config value, or "" if it is unset.
+func gitConfig(key string) string {
+	out, _ := exec.Command("git", "config", "--get", key).Output()
+	return strings.TrimSpace(string(out))
+}
+
+func runDecisions(args []string) error {
+	fs := flag.NewFlagSet("decisions", flag.ExitOnError)
+	fs.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
+	dir := fs.String("dir", "", "directory of decisions.json; metrics.json is written there")
+	fs.Parse(args)
+	if fs.NArg() > 0 {
+		fs.Usage()
+		os.Exit(2)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if *dir == "" {
+		*dir = cfg.DecisionsDir()
+		// The daily timer also runs where no decisions are kept.
+		if _, err := os.Stat(*dir); os.IsNotExist(err) {
+			fmt.Println("no decisions in", *dir)
+			return nil
+		}
+	}
+	redact.SetLiterals(gitConfig("user.name"))
+	return decisions.Run(cfg, *dir, gitConfig("user.email"), time.Now())
+}
+
+// runAccept records suggestion n of a report as a decision and measures it.
+func runAccept(n string, args []string) error {
+	fs := flag.NewFlagSet("accept", flag.ExitOnError)
+	fs.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
+	report := fs.String("report", "", "report ID (default the newest)")
+	dir := fs.String("dir", "", "directory of decisions.json")
+	model := fs.String("model", "sonnet", "model that writes the entry (claude --model value)")
+	fs.Parse(args)
+	num, err := strconv.Atoi(n)
+	if err != nil || num < 1 || fs.NArg() > 0 {
+		fs.Usage()
+		os.Exit(2)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if *dir == "" {
+		*dir = cfg.DecisionsDir()
+	}
+	redact.SetLiterals(gitConfig("user.name"))
+	agent := func(dirs []string, prompt string) (string, error) {
+		return analyze.RunReadOnly(analyze.Model{Name: *model}, dirs[0], dirs, prompt)
+	}
+	d, err := decisions.Accept(cfg, *dir, *report, num, agent, time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s\n\nProblem: %s\nWhere: %s\nDecision: %s\nMetric: %s\n\nSaved to %s/decisions.json. Review it before publishing.\n",
+		d.Title, d.Problem, d.Where, d.Decision, d.Metric.Kind, *dir)
+	return decisions.Run(cfg, *dir, gitConfig("user.email"), time.Now())
 }
 
 // parseDate parses YYYY-MM-DD as local midnight, or RFC3339. "" gives the zero time.

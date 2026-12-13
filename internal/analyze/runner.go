@@ -38,6 +38,12 @@ func claudeArgs(m Model, addDirs []string, prompt string) []string {
 		"--output-format", "text", "--", prompt)
 }
 
+// RunReadOnly runs the CLI as the analysis does: it can read dir and addDirs
+// and change nothing.
+func RunReadOnly(m Model, dir string, addDirs []string, prompt string) (string, error) {
+	return runClaude(m, dir, addDirs, prompt)
+}
+
 // runClaude runs `claude -p` (looked up on PATH) in dir with stdin from
 // /dev/null and returns its final message (stdout). It fails on a non-zero
 // exit, a timeout, or whitespace-only output.

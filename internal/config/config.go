@@ -111,6 +111,12 @@ func (c Config) Trace2Dir() string { return filepath.Join(c.DataDir, "trace2") }
 // TranscriptsDir returns the transcript archive directory.
 func (c Config) TranscriptsDir() string { return filepath.Join(c.DataDir, "transcripts") }
 
+// DecisionsDir returns the directory of decisions.json, in the tracker's own
+// repository under CodeRoot.
+func (c Config) DecisionsDir() string {
+	return filepath.Join(c.CodeRoot, "workflow-tracker", "site", "decisions")
+}
+
 // RetrosDir returns the retro directory.
 func (c Config) RetrosDir() string { return filepath.Join(c.DataDir, "retros") }
 

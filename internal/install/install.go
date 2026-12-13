@@ -22,7 +22,7 @@ const (
 	extSrcDir = "gnome-extension/" + config.ExtensionUUID
 )
 
-var timers = []string{"workflow-tracker-sync.timer", "workflow-tracker-analyze.timer"}
+var timers = []string{"workflow-tracker-sync.timer", "workflow-tracker-analyze.timer", "workflow-tracker-decisions.timer"}
 
 // Env carries everything install, uninstall and status touch, so tests can fake it.
 type Env struct {
