@@ -14,7 +14,15 @@
   <main class="register">
     <h1>Decisions</h1>
     <p class="lead">Changes I made to how I work with coding agents, why, and whether they stuck.</p>
-    <div id="list"></div>
+    <div id="index">
+      <div class="filters">
+        <input id="q" type="search" placeholder="Search..." aria-label="Search decisions" autocomplete="off" />
+        <span class="count" id="count" aria-live="polite"></span>
+      </div>
+      <div id="list"></div>
+      <p class="empty" id="empty" hidden>No decisions match this search. <a class="text" id="reset" href="./">Reset</a></p>
+    </div>
+    <article class="entry" id="entry" hidden></article>
     <p class="foot" id="foot"></p>
   </main>
   <script type="module" src="/src/decisions.js"></script>
