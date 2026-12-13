@@ -17,7 +17,7 @@ import (
 	"github.com/erlonL/workflow-tracker/internal/store"
 )
 
-// baseline is how far before acceptance the "before" numbers reach.
+// baseline is how far before it took effect the "before" numbers reach.
 const baseline = 30 * 24 * time.Hour
 
 // minSample is the number of samples needed on each side to report medians.
@@ -31,10 +31,21 @@ type Decision struct {
 	Where    string    `json:"where"`
 	Decision string    `json:"decision"`
 	Accepted time.Time `json:"accepted"`
-	Metric   Metric    `json:"metric"`
-	Updates  []Update  `json:"updates"`
+	// Effective is when the decision started to hold, if later than Accepted
+	// (a hook installed a day after the decision). Measuring starts there.
+	Effective *time.Time `json:"effective,omitempty"`
+	Metric    Metric     `json:"metric"`
+	Updates   []Update   `json:"updates"`
 	// Source is the suggestion it came from, as <report>#<number>.
 	Source string `json:"source,omitempty"`
+}
+
+// start is when measuring begins: Effective if set, else Accepted.
+func (d Decision) start() time.Time {
+	if d.Effective != nil {
+		return *d.Effective
+	}
+	return d.Accepted
 }
 
 // Metric says how a decision is measured.
@@ -84,7 +95,7 @@ type Tokens struct {
 	NAfter  int  `json:"nAfter"`
 }
 
-// SkillUse is the use of a skill since acceptance.
+// SkillUse is the use of a skill since the decision took effect.
 type SkillUse struct {
 	Uses   int `json:"uses"`
 	Tokens int `json:"tokens"`
@@ -94,7 +105,7 @@ type SkillUse struct {
 type Result struct {
 	Before Count     `json:"before"`
 	After  Count     `json:"after"`
-	Days   []Day     `json:"days"` // since acceptance, oldest first
+	Days   []Day     `json:"days"` // since it took effect, oldest first
 	Tokens *Tokens   `json:"tokens,omitempty"`
 	Skill  *SkillUse `json:"skill,omitempty"`
 }
@@ -170,6 +181,9 @@ func check(d Decision) error {
 	if d.ID == "" || d.Title == "" || d.Accepted.IsZero() {
 		return fmt.Errorf("decision %q: needs an id, a title and an accepted time", d.ID)
 	}
+	if d.Effective != nil && d.Effective.IsZero() {
+		return fmt.Errorf("decision %s: effective is set but empty", d.ID)
+	}
 	m := d.Metric
 	need := map[string][]string{
 		"commits": {m.Unit}, "subagents": {m.Unit}, "git-noise": {m.Unit}, "orca-hooks": {m.Unit},
@@ -203,7 +217,8 @@ func check(d Decision) error {
 }
 
 func measure(cfg config.Config, st *store.Store, d Decision, email string, now time.Time) (Result, error) {
-	since := d.Accepted.Add(-baseline)
+	start := d.start()
+	since := start.Add(-baseline)
 	var pattern *regexp.Regexp // check has compiled it once already
 	if d.Metric.Turns != "" {
 		pattern = regexp.MustCompile(d.Metric.Turns)
@@ -222,7 +237,7 @@ func measure(cfg config.Config, st *store.Store, d Decision, email string, now t
 	case "orca-hooks":
 		obs, err = orcaHooks(cfg)
 	case "skill":
-		obs, samples, skill = skillUse(cfg, d.Metric.Skill, pattern, d.Accepted)
+		obs, samples, skill = skillUse(cfg, d.Metric.Skill, pattern, start)
 	case "commands":
 		obs = commands(cfg, regexp.MustCompile(d.Metric.Match), regexp.MustCompile(d.Metric.Avoid))
 	case "none":
@@ -239,17 +254,17 @@ func measure(cfg config.Config, st *store.Store, d Decision, email string, now t
 			}
 		}
 	}
-	r := summarize(obs, d.Accepted, since)
+	r := summarize(obs, start, since)
 	r.Skill = skill
 	if len(samples) > 0 {
-		r.Tokens = compare(samples, d.Accepted, since)
+		r.Tokens = compare(samples, start, since)
 	}
 	return r, nil
 }
 
-// summarize splits obs at accepted and counts the days after it. Days with no
+// summarize splits obs at start, when the decision took effect, and counts the days after it. Days with no
 // observation are left out.
-func summarize(obs []observation, accepted, since time.Time) Result {
+func summarize(obs []observation, start, since time.Time) Result {
 	r := Result{Days: []Day{}}
 	days := map[string]*Count{}
 	for _, o := range obs {
@@ -257,7 +272,7 @@ func summarize(obs []observation, accepted, since time.Time) Result {
 			continue
 		}
 		counts := []*Count{&r.Before}
-		if !o.at.Before(accepted) {
+		if !o.at.Before(start) {
 			key := o.at.Local().Format(time.DateOnly)
 			if days[key] == nil {
 				days[key] = &Count{}
@@ -278,12 +293,12 @@ func summarize(obs []observation, accepted, since time.Time) Result {
 	return r
 }
 
-func compare(samples []sample, accepted, since time.Time) *Tokens {
+func compare(samples []sample, start, since time.Time) *Tokens {
 	var before, after []int
 	for _, s := range samples {
 		switch {
 		case s.at.Before(since):
-		case s.at.Before(accepted):
+		case s.at.Before(start):
 			before = append(before, s.tokens)
 		default:
 			after = append(after, s.tokens)

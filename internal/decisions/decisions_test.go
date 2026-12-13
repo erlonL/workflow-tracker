@@ -31,6 +31,26 @@ func TestSummarize(t *testing.T) {
 	}
 }
 
+func TestEffectiveStartsMeasuring(t *testing.T) {
+	d := Decision{Accepted: accepted}
+	if !d.start().Equal(accepted) {
+		t.Fatalf("start %v, want accepted", d.start())
+	}
+	eff := accepted.Add(20 * time.Hour)
+	d.Effective = &eff
+	if !d.start().Equal(eff) {
+		t.Fatalf("start %v, want effective", d.start())
+	}
+	// A chance between acceptance and effect is before, not after.
+	r := summarize([]observation{{accepted.Add(time.Hour), false}, {eff, true}}, d.start(), d.start().Add(-baseline))
+	if r.Before != (Count{0, 1}) || r.After != (Count{1, 1}) {
+		t.Fatalf("before %v after %v", r.Before, r.After)
+	}
+	if _, err := parse([]byte(`[{"id":"a","title":"t","accepted":"2026-12-10T00:00:00Z","effective":"2026-12-11T00:00:00Z","metric":{"kind":"none","note":"n"}}]`)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCompareMinimum(t *testing.T) {
 	var s []sample
 	for i := 1; i <= minSample; i++ {
