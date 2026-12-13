@@ -1,0 +1,76 @@
+[
+  {
+    "id": "commit-rules",
+    "title": "Commits carry no AI co-author and follow one format",
+    "accepted": "2026-12-10T07:27:58-03:00",
+    "problem": "Claude Code adds a Co-Authored-By trailer to commits by default, and no rule checked the message format. In the 30 days before, 67 of 77 commits had no Conventional Commits type and 12 carried the trailer. Asking in chat only lasted for that session.",
+    "where": "Every repository where an agent commits for me.",
+    "decision": "A global Git hook removes the co-author line and rejects any message without a standard type (feat, fix, docs and so on) or with a first line over 72 characters.",
+    "metric": {
+      "kind": "commits",
+      "unit": "commits",
+      "turns": "\\bgit\\b.*\\bcommit\\b"
+    },
+    "updates": [
+      {
+        "date": "2026-12-11",
+        "text": "The rule is now also in the agent's global instructions, so it writes the message correctly the first time."
+      }
+    ],
+    "source": "20261211T004821Z#1"
+  },
+  {
+    "id": "orca-hooks",
+    "title": "Remove hooks from a tool I no longer use",
+    "accepted": "2026-12-10T20:45:00-03:00",
+    "problem": "Orca, an agent manager I had stopped using, left status hooks on 11 Claude Code events. They ran before and after every tool call, and each run saved a copy of its own 3 KB shell script in the session transcript. That came to 3,395 records and 12.5 MB, 12% of all transcript data, with no information about my work.",
+    "where": "Every agent session, in all projects.",
+    "decision": "Delete the hooks from the agent's settings.",
+    "metric": {
+      "kind": "orca-hooks",
+      "unit": "hours of agent sessions were free of them",
+      "noTokens": "The hooks' output was never sent to the model."
+    },
+    "updates": []
+  },
+  {
+    "id": "git-noise",
+    "title": "Do not record Git commands that only read",
+    "accepted": "2026-12-10T20:12:00-03:00",
+    "effective": "2026-12-11T12:25:57-03:00",
+    "problem": "The tracker logs every Git command through Git's Trace2 events. Editors and agents constantly poll with diff, status, config, remote and rev-parse, up to 2,025 logged commands in one hour. Of 7,362 logged, 98% only read state, which buried the commits, pushes and merges.",
+    "where": "This tracker's own activity log.",
+    "decision": "Drop read-only Git commands before they reach the database.",
+    "metric": {
+      "kind": "git-noise",
+      "unit": "recorded Git commands passed the filter",
+      "tokensHead": "Not measured",
+      "noTokens": "The log is already filtered before the model reads it."
+    },
+    "updates": [
+      {
+        "date": "2026-12-11",
+        "text": "Measuring showed the fix was written but never installed, so the noise kept coming. Installed now, and extended to log, show and blame."
+      }
+    ]
+  },
+  {
+    "id": "subagent-models",
+    "title": "Cheap model for simple tasks, stronger model for hard ones",
+    "accepted": "2026-12-08T15:40:36-03:00",
+    "problem": "A subagent runs on the main session's model unless one is set. A single design review starts 10 of them from an Opus session, so narrow read-and-check jobs risked running on the most expensive model.",
+    "where": "Large tasks shared among several helper agents.",
+    "decision": "Small, clear edits go to the cheapest model. Complex work and judgement go to a stronger one. The model is named on every call.",
+    "metric": {
+      "kind": "subagents",
+      "unit": "helper calls named a model",
+      "note": "This cannot tell whether the model suited the task."
+    },
+    "updates": [
+      {
+        "date": "2026-12-08",
+        "text": "Split tasks by difficulty too, after one plan gave a single Sonnet subagent 11 fixes, easy and hard mixed."
+      }
+    ]
+  }
+]

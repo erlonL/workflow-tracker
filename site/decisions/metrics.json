@@ -1,0 +1,130 @@
+{
+  "decisions": {
+    "commit-rules": {
+      "before": {
+        "followed": 9,
+        "total": 77
+      },
+      "after": {
+        "followed": 27,
+        "total": 27
+      },
+      "days": [
+        {
+          "date": "2026-12-10",
+          "followed": 12,
+          "total": 12
+        },
+        {
+          "date": "2026-12-11",
+          "followed": 1,
+          "total": 1
+        },
+        {
+          "date": "2026-12-12",
+          "followed": 3,
+          "total": 3
+        },
+        {
+          "date": "2026-12-13",
+          "followed": 11,
+          "total": 11
+        }
+      ],
+      "tokens": {
+        "before": 27419,
+        "after": 16085,
+        "nBefore": 11,
+        "nAfter": 13
+      }
+    },
+    "git-noise": {
+      "before": {
+        "followed": 148,
+        "total": 11241
+      },
+      "after": {
+        "followed": 39,
+        "total": 39
+      },
+      "days": [
+        {
+          "date": "2026-12-12",
+          "followed": 9,
+          "total": 9
+        },
+        {
+          "date": "2026-12-13",
+          "followed": 30,
+          "total": 30
+        }
+      ]
+    },
+    "orca-hooks": {
+      "before": {
+        "followed": 0,
+        "total": 49
+      },
+      "after": {
+        "followed": 32,
+        "total": 32
+      },
+      "days": [
+        {
+          "date": "2026-12-10",
+          "followed": 9,
+          "total": 9
+        },
+        {
+          "date": "2026-12-11",
+          "followed": 3,
+          "total": 3
+        },
+        {
+          "date": "2026-12-12",
+          "followed": 8,
+          "total": 8
+        },
+        {
+          "date": "2026-12-13",
+          "followed": 12,
+          "total": 12
+        }
+      ]
+    },
+    "subagent-models": {
+      "before": {
+        "followed": 0,
+        "total": 0
+      },
+      "after": {
+        "followed": 62,
+        "total": 69
+      },
+      "days": [
+        {
+          "date": "2026-12-08",
+          "followed": 50,
+          "total": 50
+        },
+        {
+          "date": "2026-12-10",
+          "followed": 11,
+          "total": 11
+        },
+        {
+          "date": "2026-12-13",
+          "followed": 1,
+          "total": 8
+        }
+      ],
+      "tokens": {
+        "before": null,
+        "after": null,
+        "nBefore": 0,
+        "nAfter": 81
+      }
+    }
+  },
+  "measured": "2026-12-13"
+}
