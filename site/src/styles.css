@@ -68,8 +68,49 @@ a { color: inherit; text-decoration: none; }
   .captions { left: 20px; right: 20px; bottom: 28px; }
   .cap h2 { font-size: 22px; }
 }
-@media (max-width: 560px) { .nav .link { display: none; } }
+@media (max-width: 560px) {
+  .nav { white-space: nowrap; }
+  .nav nav { gap: 14px; font-size: 14px; }
+  .nav .btn-sm { padding: 8px 14px; }
+  .nav .link:not(.keep) { display: none; }
+}
 
 /* reduced motion: no pinning, one still frame */
 .static .scroller { height: auto; }
 .static .stage { position: relative; height: 100svh; }
+
+/* ---------- decisions page ---------- */
+.decisions { background: #F6F8F9; }
+.register { max-width: 800px; margin: 0 auto; padding: 124px 24px 80px; line-height: 1.5; }
+.register h1 { font-size: 40px; line-height: 1.1; letter-spacing: -.03em; }
+.register .lead { margin-top: 10px; font-size: 17px; color: #4a4a4d; }
+.card { margin-top: 24px; padding: 28px; background: var(--white); border: 1px solid var(--line); border-radius: 16px; display: grid; gap: 20px; }
+.card .icon { flex: none; display: inline-flex; color: #6b6b6d; }
+.card svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.card header { display: flex; align-items: center; gap: 16px; }
+.card header > div { flex: 1; min-width: 0; }
+.card header .icon { width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 12px; background: #E6F6FD; color: #036a96; }
+.card header svg { width: 22px; height: 22px; }
+.card h2 { font-size: 20px; line-height: 1.25; letter-spacing: -.015em; }
+.card .when { font-size: 14px; color: #6b6b6d; }
+.card .pill { flex: none; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #EDEDEE; color: #4a4a4d; }
+.card .pill.good { background: #E3F4EA; color: #1b6b3c; }
+.card .pill.bad { background: #FBE9E2; color: #96482c; }
+.card section { display: flex; gap: 12px; min-width: 0; }
+.card section > div { min-width: 0; }
+.card h3 { font-size: 15px; line-height: 20px; }
+.card section p { margin-top: 2px; color: #4a4a4d; }
+.card .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 20px; border-radius: 12px; background: #F6F8F9; }
+.card .stats p { font-size: 14px; }
+.card .stats .big { font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.card .days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.card .days span { padding: 2px 8px; border-radius: 6px; background: var(--white); border: 1px solid var(--line); font-size: 13px; color: #4a4a4d; }
+.register .foot { margin-top: 32px; color: #6b6b6d; }
+@media (max-width: 560px) {
+  .register { padding: 96px 16px 56px; }
+  .card { padding: 20px; }
+  .card header { flex-wrap: wrap; gap: 12px; }
+  .card header > div { flex-basis: calc(100% - 56px); }
+  .card .pill { margin-left: 56px; }
+  .card .stats { grid-template-columns: 1fr; padding: 16px; }
+}
