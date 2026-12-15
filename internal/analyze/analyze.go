@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -34,6 +35,11 @@ type Options struct {
 	// Session runs the per-session retros; Synth runs the per-project
 	// sub-runs and the merge. Empty fields leave the CLI default.
 	Session, Synth Model
+	// Parallel is the number of CLI runs at once in the retro phase and the
+	// sub-run phase. Zero or less means one. The merge is always alone.
+	Parallel int
+	// All includes sessions that an earlier run already covered.
+	All bool
 }
 
 // Run statuses in run.json.
@@ -69,11 +75,34 @@ type stepError struct {
 	Error string `json:"error"`
 }
 
+// stepTiming is one CLI run of a run: what it was, how long it took and how
+// large its input and output were.
+type stepTiming struct {
+	Step        string  `json:"step"`
+	Model       string  `json:"model"`
+	Effort      string  `json:"effort,omitempty"`
+	Started     string  `json:"started"`
+	Seconds     float64 `json:"seconds"`
+	PromptBytes int     `json:"prompt_bytes"`
+	OutputBytes int     `json:"output_bytes"`
+	OK          bool    `json:"ok"`
+}
+
+// coveredRef names a session at one key (see sessionKey) that a run analyzed.
+type coveredRef struct {
+	ID  string `json:"id"`
+	Key string `json:"key"`
+}
+
 type runRecord struct {
-	Since  string      `json:"since"`
-	Until  string      `json:"until"`
-	Status string      `json:"status"`
-	Errors []stepError `json:"errors"`
+	Since    string       `json:"since"`
+	Until    string       `json:"until"`
+	Status   string       `json:"status"`
+	Errors   []stepError  `json:"errors"`
+	Seconds  float64      `json:"seconds"`
+	Parallel int          `json:"parallel"`
+	Steps    []stepTiming `json:"steps"`
+	Covered  []coveredRef `json:"covered"`
 }
 
 // run holds the state of one analysis run.
@@ -85,6 +114,12 @@ type run struct {
 	dir            string
 	session, synth Model
 	errs           []stepError
+	parallel       int
+	all            bool
+	covered        map[string]bool // "<session id> <key>" of earlier runs
+	mu             sync.Mutex      // guards steps
+	steps          []stepTiming
+	coveredNow     []coveredRef
 }
 
 // Run performs one analysis. It returns an error if the lock is held, the
@@ -126,7 +161,9 @@ func Run(cfg config.Config, opts Options) error {
 	}
 
 	r := &run{cfg: cfg, st: st, now: now, since: since, until: until, dir: dir,
-		session: opts.Session, synth: opts.Synth}
+		session: opts.Session, synth: opts.Synth, parallel: max(opts.Parallel, 1), all: opts.All,
+		covered: coveredSessions(cfg.ReportsDir())}
+	started := time.Now()
 	status, err := r.do()
 	if err != nil {
 		r.fail("run", err)
@@ -136,7 +173,13 @@ func Run(cfg config.Config, opts Options) error {
 	if errs == nil {
 		errs = []stepError{}
 	}
-	rec := runRecord{Since: since.Format(time.RFC3339), Until: until.Format(time.RFC3339), Status: status, Errors: errs}
+	steps := r.sortedSteps()
+	covered := r.coveredNow
+	if status == StatusFailed || covered == nil {
+		covered = []coveredRef{}
+	}
+	rec := runRecord{Since: since.Format(time.RFC3339), Until: until.Format(time.RFC3339), Status: status, Errors: errs,
+		Seconds: time.Since(started).Seconds(), Parallel: r.parallel, Steps: steps, Covered: covered}
 	b, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
 		return err
@@ -185,6 +228,76 @@ func (r *run) fail(step string, err error) {
 	r.errs = append(r.errs, stepError{Step: step, Error: msg})
 }
 
+// coveredSessions returns the sessions that runs with status ok or partial
+// analyzed, as "<session id> <key>". A failed run covers nothing.
+func coveredSessions(reportsDir string) map[string]bool {
+	out := map[string]bool{}
+	paths, _ := filepath.Glob(filepath.Join(reportsDir, "*", "run.json"))
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var rec runRecord
+		if json.Unmarshal(b, &rec) != nil || (rec.Status != StatusOK && rec.Status != StatusPartial) {
+			continue
+		}
+		for _, c := range rec.Covered {
+			out[c.ID+" "+c.Key] = true
+		}
+	}
+	return out
+}
+
+// exec runs one CLI step, times it, records it for run.json and reports it on
+// stderr, which the systemd journal keeps. It is safe to call from several
+// goroutines.
+func (r *run) exec(step string, m Model, addDirs []string, prompt string) (string, error) {
+	start := time.Now()
+	out, err := runClaude(m, r.dir, addDirs, prompt)
+	d := time.Since(start)
+	name := m.Name
+	if name == "" {
+		name = "default"
+	}
+	t := stepTiming{Step: step, Model: name, Effort: m.Effort, Started: start.UTC().Format(time.RFC3339),
+		Seconds: d.Seconds(), PromptBytes: len(prompt), OutputBytes: len(out), OK: err == nil}
+	r.mu.Lock()
+	r.steps = append(r.steps, t)
+	r.mu.Unlock()
+	state := "done"
+	if err != nil {
+		state = "failed"
+	}
+	fmt.Fprintf(os.Stderr, "analyze: %s %s in %s\n", step, state, d.Round(time.Second))
+	return out, err
+}
+
+// sortedSteps returns the recorded steps by start time.
+func (r *run) sortedSteps() []stepTiming {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := append([]stepTiming{}, r.steps...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Started < out[j].Started })
+	return out
+}
+
+// each calls fn for 0..n-1, at most r.parallel at a time, and returns when all
+// calls have returned. fn must only write to state that belongs to its index.
+func (r *run) each(n int, fn func(i int)) {
+	sem := make(chan struct{}, r.parallel)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		sem <- struct{}{}
+		wg.Add(1)
+		go func(i int) {
+			defer func() { <-sem; wg.Done() }()
+			fn(i)
+		}(i)
+	}
+	wg.Wait()
+}
+
 // retroState of a session with more than 3 user messages.
 type retroState int
 
@@ -197,6 +310,7 @@ const (
 
 type session struct {
 	transcripts.IndexedSession
+	key       string // sessionKey at selection; empty if it could not be read
 	retro     retroState
 	retroPath string
 	retroErr  string
@@ -208,10 +322,21 @@ type session struct {
 func (r *run) do() (string, error) {
 	indexed, unparsed := transcripts.Index(r.cfg.TranscriptsDir(), r.cfg.CodeRoot)
 	var sessions []*session
+	skipped := 0
 	for _, s := range indexed {
-		if (!s.End.Before(r.since) && s.Start.Before(r.until)) || r.retryRetro(s) {
-			sessions = append(sessions, &session{IndexedSession: s})
+		if !(!s.End.Before(r.since) && s.Start.Before(r.until)) && !r.retryRetro(s) {
+			continue
 		}
+		// A session that an earlier run analyzed at this key has nothing new.
+		key, err := r.sessionKey(s)
+		if err == nil && !r.all && r.covered[s.ID+" "+key] {
+			skipped++
+			continue
+		}
+		sessions = append(sessions, &session{IndexedSession: s, key: key})
+	}
+	if skipped > 0 {
+		fmt.Fprintf(os.Stderr, "analyze: %d sessions already analyzed are left out\n", skipped)
 	}
 	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].Start.Before(sessions[j].Start) })
 
@@ -248,6 +373,13 @@ func (r *run) do() (string, error) {
 	}
 	var findings, withRecords int
 	var failedSubruns []string
+	type subrun struct {
+		name, prompt string
+		addDirs      []string
+		out          string
+		err          error
+	}
+	var subruns []*subrun
 	for _, name := range b.names() {
 		if b.folders[name].empty() {
 			continue
@@ -267,16 +399,33 @@ func (r *run) do() (string, error) {
 		}
 		prompt := strings.NewReplacer("{{folder}}", folder, "{{retros}}", r.cfg.RetrosDir(),
 			"{{project}}", project, "{{transcripts}}", r.cfg.TranscriptsDir()).Replace(subrunPrompt)
-		out, err := runClaude(r.synth, r.dir, addDirs, prompt)
-		if err != nil {
-			r.fail("subrun "+name, err)
-			failedSubruns = append(failedSubruns, fmt.Sprintf("- sub-run %s: %s", name, strings.Join(strings.Fields(err.Error()), " ")))
+		subruns = append(subruns, &subrun{name: name, prompt: prompt, addDirs: addDirs})
+	}
+	r.each(len(subruns), func(i int) {
+		s := subruns[i]
+		s.out, s.err = r.exec("subrun "+s.name, r.synth, s.addDirs, s.prompt)
+	})
+	withFindings := map[string]bool{}
+	for _, s := range subruns {
+		if s.err != nil {
+			r.fail("subrun "+s.name, s.err)
+			failedSubruns = append(failedSubruns, fmt.Sprintf("- sub-run %s: %s", s.name, strings.Join(strings.Fields(s.err.Error()), " ")))
 			continue
 		}
-		if err := writeFile(filepath.Join(findingsDir, name+".md"), out); err != nil {
+		if err := writeFile(filepath.Join(findingsDir, s.name+".md"), s.out); err != nil {
 			return "", err
 		}
+		withFindings[s.name] = true
 		findings++
+	}
+	for _, s := range sessions {
+		name := s.Project
+		if name == "" {
+			name = unassigned
+		}
+		if withFindings[name] && s.key != "" && (s.retro == retroDone || s.retro == retroNone) {
+			r.coveredNow = append(r.coveredNow, coveredRef{ID: s.ID, Key: s.key})
+		}
 	}
 
 	if len(failedSubruns) > 0 {
@@ -295,7 +444,7 @@ func (r *run) do() (string, error) {
 		}
 	} else {
 		prompt := strings.NewReplacer("{{findings}}", findingsDir, "{{bundle}}", bundleDir).Replace(mergePrompt)
-		out, err := runClaude(r.synth, r.dir, []string{findingsDir, bundleDir}, prompt)
+		out, err := r.exec("merge", r.synth, []string{findingsDir, bundleDir}, prompt)
 		if err != nil {
 			r.fail("merge", err)
 			report = fmt.Sprintf("The merge failed. Per-folder findings are in %s.\n", findingsDir)
@@ -352,6 +501,7 @@ func (r *run) retros(sessions []*session) {
 	}
 	baseline := transcripts.SlowBaseline(logs...)
 
+	var jobs []*retroJob
 	for _, s := range sessions {
 		if s.UserMessages <= 3 {
 			continue
@@ -375,8 +525,10 @@ func (r *run) retros(sessions []*session) {
 			s.retro = retroPending
 			continue
 		}
+		// Build the digest and prompt here, one session at a time; only the
+		// CLI runs go in parallel below.
 		abs, err := filepath.Abs(s.Path)
-		var out string
+		var prompt string
 		if err == nil {
 			evs, ok := events[s]
 			if !ok {
@@ -390,14 +542,7 @@ func (r *run) retros(sessions []*session) {
 				digest, err = r.buildDigest(s, path, evs, baseline, sessions)
 			}
 			if err == nil {
-				prompt := strings.NewReplacer("{{session}}", s.ID, "{{digest}}", digest, "{{transcript}}", abs).Replace(observePrompt)
-				out, err = runClaude(r.session, r.dir, []string{r.cfg.DigestsDir(), filepath.Dir(abs)}, strings.TrimSpace(prompt))
-			}
-			if err == nil {
-				err = writeFile(path, out)
-			}
-			if err == nil {
-				s.eventIDs = loadEventIDs(jsonl)
+				prompt = strings.TrimSpace(strings.NewReplacer("{{session}}", s.ID, "{{digest}}", digest, "{{transcript}}", abs).Replace(observePrompt))
 			}
 		}
 		if err != nil {
@@ -405,8 +550,36 @@ func (r *run) retros(sessions []*session) {
 			r.fail("retro "+s.ID, err)
 			continue
 		}
-		s.retro, s.retroPath = retroDone, path
+		jobs = append(jobs, &retroJob{s: s, path: path, jsonl: jsonl, prompt: prompt,
+			addDirs: []string{r.cfg.DigestsDir(), filepath.Dir(abs)}})
 	}
+
+	r.each(len(jobs), func(i int) {
+		j := jobs[i]
+		out, err := r.exec("retro "+j.s.ID, r.session, j.addDirs, j.prompt)
+		if err == nil {
+			err = writeFile(j.path, out)
+		}
+		j.err = err
+	})
+	for _, j := range jobs {
+		if j.err != nil {
+			j.s.retro, j.s.retroErr = retroFailed, j.err.Error()
+			r.fail("retro "+j.s.ID, j.err)
+			continue
+		}
+		j.s.eventIDs = loadEventIDs(j.jsonl)
+		j.s.retro, j.s.retroPath = retroDone, j.path
+	}
+}
+
+// retroJob is one retro whose digest is built and whose CLI run is waiting.
+type retroJob struct {
+	s           *session
+	path, jsonl string
+	prompt      string
+	addDirs     []string
+	err         error
 }
 
 // retryRetro reports whether a session that ended in the 7 days before the

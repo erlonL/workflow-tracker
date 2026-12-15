@@ -500,8 +500,8 @@ func TestObserveRun(t *testing.T) {
 		t.Errorf("retro = %q", got)
 	}
 
-	// Run 2, a day later, same window. The session has its retro for its
-	// key, so no call names it and the run lists the cached retro.
+	// Run 2, a day later, same window. Run 1 covered the session at this
+	// key, so run 2 leaves it out: no call names it and no folder lists it.
 	now1 := now0.Add(24 * time.Hour)
 	setNow(t, now1)
 	before := len(calls)
@@ -514,9 +514,29 @@ func TestObserveRun(t *testing.T) {
 			t.Errorf("second run called the CLI for the cached session: %q", again.args)
 		}
 	}
-	s := read(t, filepath.Join(runDir(e.cfg, now1), "bundle", "example-project", "sessions.md"))
+	if b, err := os.ReadFile(filepath.Join(runDir(e.cfg, now1), "bundle", "example-project", "sessions.md")); err == nil &&
+		strings.Contains(string(b), longID) {
+		t.Errorf("run 2 lists the covered session: %s", b)
+	}
+
+	// Run 3 with All: the session is listed again with its cached retro and
+	// the CLI is not asked for it.
+	now2 := now1.Add(24 * time.Hour)
+	setNow(t, now2)
+	before = len(e.calls(t))
+	allOpts := opts
+	allOpts.All = true
+	if err := Run(e.cfg, allOpts); err != nil {
+		t.Fatal(err)
+	}
+	for _, again := range e.calls(t)[before:] {
+		if strings.HasPrefix(again.prompt(), observePrefix) {
+			t.Errorf("run 3 made a retro again: %q", again.args)
+		}
+	}
+	s := read(t, filepath.Join(runDir(e.cfg, now2), "bundle", "example-project", "sessions.md"))
 	if !strings.Contains(s, "retro "+retro) {
-		t.Errorf("run 2 sessions.md does not name the cached retro %s: %s", retro, s)
+		t.Errorf("run 3 sessions.md does not name the cached retro %s: %s", retro, s)
 	}
 	if got := read(t, retro); got != "fake output\n" {
 		t.Errorf("cached retro changed: %q", got)
