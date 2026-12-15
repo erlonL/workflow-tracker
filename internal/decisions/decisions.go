@@ -5,8 +5,8 @@ package decisions
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -122,17 +122,22 @@ type sample struct {
 	tokens int
 }
 
-// Run measures every decision in dir/decisions.json and writes
-// dir/metrics.json. email selects the user's own commits.
+// Run measures the decisions in dir/decisions.json that the timer owns and
+// merges the results into dir/metrics.json. A decision that is closed or owned
+// by a Workflow keeps its last result. One that cannot be measured is logged
+// and does not stop the others; Run reports it at the end. A decision whose
+// window of cfg.MeasureDays has ended is measured a last time and closed.
+// email selects the user's own commits.
 func Run(cfg config.Config, dir, email string, now time.Time) error {
-	b, err := os.ReadFile(filepath.Join(dir, "decisions.json"))
+	_, list, err := readEntries(dir)
 	if err != nil {
 		return err
 	}
-	list, err := parse(b)
+	events, err := readState(cfg)
 	if err != nil {
 		return err
 	}
+	sts := statuses(events)
 	st, err := store.OpenReadOnly(cfg.DBPath())
 	if err != nil {
 		return err
@@ -140,21 +145,89 @@ func Run(cfg config.Config, dir, email string, now time.Time) error {
 	defer st.Close()
 
 	results := map[string]Result{}
+	var evs []Event
+	var errs []error
 	for _, d := range list {
+		s, tracked := find(sts, d.ID)
+		if !tracked && d.Source != "" {
+			s, tracked = find(sts, d.Source)
+		}
+		if tracked && (s.State == Closed || s.Owner != "" && s.Owner != OwnerTimer) {
+			continue
+		}
+		ev := Event{At: now, Source: d.Source, ID: d.ID}
 		r, err := measure(cfg, st, d, email, now)
 		if err != nil {
-			return fmt.Errorf("decision %s: %w", d.ID, err)
+			ev.Event, ev.Reason = "measure-failed", err.Error()
+			evs = append(evs, ev)
+			errs = append(errs, fmt.Errorf("decision %s: %w", d.ID, err))
+			continue
 		}
 		results[d.ID] = r
+		ev.Event = "measured"
+		evs = append(evs, ev)
+		if tracked && s.State == Measuring && !now.Before(d.start().AddDate(0, 0, measureDays(cfg))) {
+			evs = append(evs, Event{At: now, Source: d.Source, ID: d.ID, State: Closed, Reason: ReasonWindowEnded, Owner: s.Owner})
+		}
 	}
-	out, err := json.MarshalIndent(map[string]any{
-		"measured":  now.Local().Format(time.DateOnly),
-		"decisions": results,
-	}, "", "  ")
+	if err := mergeMetrics(dir, now, results); err != nil {
+		return err
+	}
+	if err := appendEvents(cfg, evs...); err != nil {
+		return err
+	}
+	return errors.Join(errs...)
+}
+
+// measureDays is the length of the measuring window, 30 days if unset.
+func measureDays(cfg config.Config) int {
+	if cfg.MeasureDays > 0 {
+		return cfg.MeasureDays
+	}
+	return 30
+}
+
+// Measure measures one decision and returns the result without writing it.
+func Measure(cfg config.Config, d Decision, email string, now time.Time) (Result, error) {
+	st, err := store.OpenReadOnly(cfg.DBPath())
+	if err != nil {
+		return Result{}, err
+	}
+	defer st.Close()
+	return measure(cfg, st, d, email, now)
+}
+
+// mergeMetrics puts results into dir/metrics.json and drops the results of
+// decisions that are no longer in decisions.json. It is the one writer of the
+// file; a decision that was not measured keeps its previous result.
+func mergeMetrics(dir string, now time.Time, results map[string]Result) error {
+	_, list, err := readEntries(dir)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "metrics.json"), append(out, '\n'), 0o644)
+	return lockedUpdate(filepath.Join(dir, "metrics.json"), 0o644, func(old []byte) ([]byte, error) {
+		var prev struct {
+			Decisions map[string]json.RawMessage `json:"decisions"`
+		}
+		if len(old) > 0 {
+			if err := json.Unmarshal(old, &prev); err != nil {
+				return nil, fmt.Errorf("metrics.json: %w", err)
+			}
+		}
+		merged := map[string]any{}
+		for _, d := range list {
+			if r, ok := results[d.ID]; ok {
+				merged[d.ID] = r
+			} else if raw, ok := prev.Decisions[d.ID]; ok {
+				merged[d.ID] = raw
+			}
+		}
+		out, err := json.MarshalIndent(map[string]any{
+			"measured":  now.Local().Format(time.DateOnly),
+			"decisions": merged,
+		}, "", "  ")
+		return append(out, '\n'), err
+	})
 }
 
 // parse reads and checks decisions.json.

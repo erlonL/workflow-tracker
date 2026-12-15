@@ -55,16 +55,20 @@ make install
 | `workflow-tracker sync` | Ingest focus and Trace2 files, copy transcripts |
 | `workflow-tracker status` | Show last sync, newest focus and transcript activity, Trace2 wiring, last analysis, timer state |
 | `workflow-tracker analyze [--since DATE] [--until DATE]` | Run the analysis; the window defaults to the end of the last successful run |
-| `workflow-tracker accept N [--report ID]` | Record suggestion N of the newest report as a decision: an agent writes the entry and picks how to measure it. It does not apply the change |
+| `workflow-tracker accept N [--report ID] [--note TEXT] [--force]` | Stage suggestion N of the newest report as a draft: an agent writes the entry and picks how to measure it. It publishes nothing and does not apply the change. `--note` records your change to the suggestion, which wins over the report text. `--force` drafts a rejected suggestion again |
 | `workflow-tracker decisions [--dir DIR]` | Measure whether the decisions in `site/decisions/decisions.json` are followed and write `metrics.json` beside it, daily at 21:00 as well. It feeds the [decisions page](https://erlonl.github.io/workflow-tracker/decisions/) |
+| `workflow-tracker decisions show\|approve\|reject SOURCE` | Read a staged draft, publish it, or discard it. `approve` shows the entry and its hash and asks for `yes` on a terminal; it refuses when standard input is not one. It adds the entry to `decisions.json` and its hash to `approvals.json`, then measures it |
+| `workflow-tracker decisions note ID TEXT`, `close ID` | Add a dated update to a published decision (terminal), or end its measurement |
+| `workflow-tracker decisions list`, `verify`, `backfill` | Show each decision's state; check that every published entry has an approval for its current text (CI runs it before the site deploys); record the decisions that predate approvals as approved (terminal, once) |
+| `workflow-tracker decisions approve-existing ID` | Record one published decision that predates approvals as approved, when `backfill` no longer runs because approvals exist (terminal). It refuses a decision that has an approval or a state-log history |
 | `workflow-tracker install` / `uninstall` | Put the pieces in place or take them out |
 
 `uninstall` removes the units, binary and extension, and unsets `trace2.eventTarget` only if it still points at the tracker. It keeps your data.
 
 ## Where things live
 
-- Data: `$XDG_DATA_HOME/workflow-tracker` (default `~/.local/share/workflow-tracker`): `tracker.db`, `focus/`, `trace2/`, `transcripts/`, `digests/`, `reports/`.
-- Settings: `$XDG_CONFIG_HOME/workflow-tracker/config.json`, with one key, `code_root` (default `~/Documents/Code`).
+- Data: `$XDG_DATA_HOME/workflow-tracker` (default `~/.local/share/workflow-tracker`): `tracker.db`, `focus/`, `trace2/`, `transcripts/`, `digests/`, `reports/`, `decisions/` (the state log and staged drafts).
+- Settings: `$XDG_CONFIG_HOME/workflow-tracker/config.json`, with the keys `code_root` (default `~/Documents/Code`) and `measure_days` (default 30: how long a decision is measured after it took effect).
 - Units: `~/.config/systemd/user/`. Extension: `~/.local/share/gnome-shell/extensions/workflow-tracker@erlonl/`.
 
 ## Documents

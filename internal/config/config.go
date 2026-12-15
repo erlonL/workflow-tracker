@@ -22,10 +22,14 @@ type Config struct {
 	ConfigHome string
 	// DataHome is $XDG_DATA_HOME (default ~/.local/share).
 	DataHome string
+	// MeasureDays is how long a decision is measured after it took effect
+	// (the measure_days setting, default 30).
+	MeasureDays int
 }
 
 type fileSettings struct {
-	CodeRoot string `json:"code_root"`
+	CodeRoot    string `json:"code_root"`
+	MeasureDays int    `json:"measure_days"`
 }
 
 // Load resolves paths from the XDG variables and reads
@@ -50,6 +54,8 @@ func Load() (Config, error) {
 		Home:       home,
 		ConfigHome: configHome,
 		DataHome:   dataHome,
+
+		MeasureDays: 30,
 	}
 
 	data, err := os.ReadFile(filepath.Join(configHome, "workflow-tracker", "config.json"))
@@ -65,6 +71,9 @@ func Load() (Config, error) {
 	}
 	if s.CodeRoot != "" {
 		cfg.CodeRoot = expandHome(s.CodeRoot, home)
+	}
+	if s.MeasureDays > 0 {
+		cfg.MeasureDays = s.MeasureDays
 	}
 	return cfg, nil
 }

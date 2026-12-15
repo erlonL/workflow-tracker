@@ -1,7 +1,6 @@
 package decisions
 
 import (
-	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -26,68 +25,104 @@ type Agent func(dirs []string, prompt string) (string, error)
 // publicProjects may be named on the page.
 var publicProjects = map[string]bool{"workflow-tracker": true, "unassigned": true}
 
-// Accept has the agent write an entry for suggestion n of a report (the
-// newest if report is empty) and appends it to dir/decisions.json.
-func Accept(cfg config.Config, dir, report string, n int, agent Agent, now time.Time) (Decision, error) {
-	path := filepath.Join(dir, "decisions.json")
-	b, err := os.ReadFile(path)
+// Draft has the agent write an entry for suggestion n of a report (the newest
+// if report is empty) and stages it under the data directory. It does not
+// publish: only Approve writes to dir. It returns the entry and its hash. A
+// rejected suggestion is drafted again only with force. A non-empty note is
+// the author's change to the suggestion; it wins where the two differ.
+func Draft(cfg config.Config, dir, report string, n int, note string, agent Agent, force bool, now time.Time) (Decision, string, error) {
+	_, list, err := readEntries(dir)
 	if err != nil {
-		return Decision{}, err
-	}
-	list, err := parse(b)
-	if err != nil {
-		return Decision{}, err
+		return Decision{}, "", err
 	}
 	if report == "" {
 		if report, err = newestReport(cfg.ReportsDir()); err != nil {
-			return Decision{}, err
+			return Decision{}, "", err
 		}
 	}
 	source := report + "#" + strconv.Itoa(n)
 	for _, d := range list {
 		if d.Source == source {
-			return Decision{}, fmt.Errorf("suggestion %d is already accepted as %q", n, d.ID)
+			return Decision{}, "", fmt.Errorf("suggestion %d is already accepted as %q", n, d.ID)
+		}
+	}
+	sts, err := List(cfg)
+	if err != nil {
+		return Decision{}, "", err
+	}
+	if s, ok := find(sts, source); ok {
+		switch {
+		case s.State == AwaitingApproval:
+			return Decision{}, "", fmt.Errorf("suggestion %d is staged as %q: approve or reject it", n, s.Name())
+		case s.State == Closed && s.Reason == ReasonRejected && !force:
+			return Decision{}, "", fmt.Errorf("suggestion %d was rejected; use --force to draft it again", n)
+		case s.State == Measuring || (s.State == Closed && s.Reason != ReasonRejected && s.Reason != ReasonDraftFailed):
+			return Decision{}, "", fmt.Errorf("suggestion %d is already accepted as %q", n, s.Name())
 		}
 	}
 	reportDir := filepath.Join(cfg.ReportsDir(), report)
 	text, err := os.ReadFile(filepath.Join(reportDir, "report.md"))
 	if err != nil {
-		return Decision{}, err
+		return Decision{}, "", err
 	}
 	sug, err := suggestion(string(text), n)
 	if err != nil {
-		return Decision{}, err
+		return Decision{}, "", err
 	}
 	private := privateNames(reportDir)
-	prompt := strings.NewReplacer("{{suggestion}}", sug, "{{report}}", reportDir,
+	prompt := strings.NewReplacer("{{suggestion}}", sug, "{{note}}", noteBlock(note), "{{report}}", reportDir,
 		"{{private}}", strings.Join(private, ", ")).Replace(acceptPrompt)
 
-	var d Decision
-	ask := prompt
+	if err := appendEvents(cfg, Event{At: now, Source: source, State: Drafting}); err != nil {
+		return Decision{}, "", err
+	}
+	d, err := ask(agent, reportDir, prompt, list, private)
+	if err != nil {
+		appendEvents(cfg, Event{At: now, Source: source, State: Closed, Reason: ReasonDraftFailed})
+		return Decision{}, "", err
+	}
+	d.Accepted, d.Source, d.Updates = now.Truncate(time.Second), source, []Update{}
+
+	path, err := draftPath(cfg, source)
+	if err != nil {
+		return Decision{}, "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return Decision{}, "", err
+	}
+	if err := lockedUpdate(path, 0o600, func([]byte) ([]byte, error) { return encode(d), nil }); err != nil {
+		return Decision{}, "", err
+	}
+	hash := Hash(d)
+	return d, hash, appendEvents(cfg, Event{At: now, Source: source, ID: d.ID, State: AwaitingApproval})
+}
+
+// noteBlock is the prompt section for the author's change, or "" without one.
+func noteBlock(note string) string {
+	note = strings.TrimSpace(note)
+	if note == "" {
+		return ""
+	}
+	return "\nThe author changed the suggestion before accepting it. Where the change and the suggestion differ, write the entry for the change:\n\n<author-change>\n" + note + "\n</author-change>\n"
+}
+
+// ask runs the agent until its reply is a valid entry, with one retry.
+func ask(agent Agent, reportDir, prompt string, list []Decision, private []string) (Decision, error) {
+	next := prompt
 	for try := 0; ; try++ {
-		out, err := agent([]string{reportDir}, ask)
+		out, err := agent([]string{reportDir}, next)
 		if err != nil {
 			return Decision{}, err
 		}
-		d, err = readEntry(out, list, private)
+		d, err := readEntry(out, list, private)
 		if err == nil {
-			break
+			return d, nil
 		}
 		if try == 1 {
 			return Decision{}, fmt.Errorf("the agent's entry is not valid: %w", err)
 		}
-		ask = prompt + "\nYour last reply was rejected: " + err.Error() + "\nIt was:\n" + out
+		next = prompt + "\nYour last reply was rejected: " + err.Error() + "\nIt was:\n" + out
 	}
-	d.Accepted, d.Source, d.Updates = now.Truncate(time.Second), source, []Update{}
-
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(append(list, d)); err != nil {
-		return Decision{}, err
-	}
-	return d, os.WriteFile(path, buf.Bytes(), 0o644)
 }
 
 // newestReport returns the ID of the newest run that has a report.

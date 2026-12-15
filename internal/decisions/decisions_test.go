@@ -190,7 +190,25 @@ func acceptSetup(t *testing.T) (config.Config, string) {
 	return cfg, dir
 }
 
-func TestAccept(t *testing.T) {
+func TestDraftNote(t *testing.T) {
+	cfg, dir := acceptSetup(t)
+	var got string
+	agent := func(_ []string, p string) (string, error) {
+		got = p
+		return fmt.Sprintf(entry, "a", "x"), nil
+	}
+	if _, _, err := Draft(cfg, dir, "", 2, "drop the open items", agent, false, accepted); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "<author-change>\ndrop the open items\n</author-change>") {
+		t.Errorf("the note is not in the prompt:\n%s", got)
+	}
+	if strings.Contains(noteBlock("  "), "author-change") {
+		t.Error("a blank note added a section")
+	}
+}
+
+func TestDraft(t *testing.T) {
 	cfg, dir := acceptSetup(t)
 	var prompts []string
 	replies := []string{
@@ -201,12 +219,12 @@ func TestAccept(t *testing.T) {
 		prompts = append(prompts, p)
 		return replies[len(prompts)-1], nil
 	}
-	d, err := Accept(cfg, dir, "", 2, agent, accepted)
+	d, hash, err := Draft(cfg, dir, "", 2, "", agent, false, accepted)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Source != "20261211T000000Z#2" || !d.Accepted.Equal(accepted) {
-		t.Errorf("got %+v", d)
+	if d.Source != "20261211T000000Z#2" || hash != Hash(d) {
+		t.Errorf("got %+v, %s", d, hash)
 	}
 	if !strings.Contains(prompts[0], "body two") || strings.Contains(prompts[0], "body one") || strings.Contains(prompts[0], "Gaps") {
 		t.Errorf("prompt has the wrong suggestion")
@@ -214,25 +232,39 @@ func TestAccept(t *testing.T) {
 	if len(prompts) != 2 || !strings.Contains(prompts[1], "private project") {
 		t.Errorf("no retry with the reason")
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "decisions.json"))
-	if list, err := parse(b); err != nil || len(list) != 1 || !strings.Contains(string(b), "x <- y & z") {
-		t.Errorf("file %s, %v", b, err)
+	// H8: accept stages the draft and leaves the published file alone.
+	if b, _ := os.ReadFile(filepath.Join(dir, "decisions.json")); string(b) != "[]" {
+		t.Errorf("decisions.json changed: %s", b)
 	}
-	if _, err := Accept(cfg, dir, "", 2, agent, accepted); err == nil {
-		t.Error("accepted the same suggestion twice")
+	if got, h, err := Show(cfg, "a"); err != nil || h != hash || !strings.Contains(got.Problem, "x <- y & z") {
+		t.Errorf("show: %+v, %s, %v", got, h, err)
 	}
-	if _, err := Accept(cfg, dir, "", 9, agent, accepted); err == nil {
-		t.Error("accepted a missing suggestion")
+	if sts, _ := List(cfg); len(sts) != 1 || sts[0].State != AwaitingApproval || sts[0].ID != "a" {
+		t.Errorf("states %+v", sts)
+	}
+	if _, _, err := Draft(cfg, dir, "", 2, "", agent, false, accepted); err == nil {
+		t.Error("drafted a staged suggestion twice")
+	}
+	if _, _, err := Draft(cfg, dir, "", 9, "", agent, false, accepted); err == nil {
+		t.Error("drafted a missing suggestion")
 	}
 }
 
-func TestAcceptGivesUp(t *testing.T) {
+func TestDraftGivesUp(t *testing.T) {
 	cfg, dir := acceptSetup(t)
 	agent := func([]string, string) (string, error) { return "no", nil }
-	if _, err := Accept(cfg, dir, "", 1, agent, accepted); err == nil {
+	if _, _, err := Draft(cfg, dir, "", 1, "", agent, false, accepted); err == nil {
 		t.Fatal("want an error")
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "decisions.json")); string(b) != "[]" {
 		t.Errorf("file changed: %s", b)
+	}
+	sts, _ := List(cfg)
+	if len(sts) != 1 || sts[0].State != Closed || sts[0].Reason != ReasonDraftFailed {
+		t.Fatalf("states %+v", sts)
+	}
+	good := func([]string, string) (string, error) { return fmt.Sprintf(entry, "b", "p"), nil }
+	if _, _, err := Draft(cfg, dir, "", 1, "", good, false, accepted); err != nil {
+		t.Errorf("a failed draft cannot be redone: %v", err)
 	}
 }
