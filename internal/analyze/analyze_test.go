@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -747,4 +748,61 @@ func TestCitationCheck(t *testing.T) {
 	if !strings.HasSuffix(report, "## Unmatched citations\n\n- g-999\n- s-claude-nope\n") {
 		t.Errorf("report:\n%s", report)
 	}
+}
+
+// pageHas reports whether the page carries the record ID as a whole token.
+func pageHas(page, id string) bool {
+	return regexp.MustCompile(`(^|[^A-Za-z0-9_-])` + regexp.QuoteMeta(id) + `($|[^A-Za-z0-9_-])`).MatchString(page)
+}
+
+// TestTimelineBesideReport checks that a run writes the timeline of its window
+// next to its report, that the page carries every ID the report cites, and
+// that latest.html is the same page.
+func TestTimelineBesideReport(t *testing.T) {
+	e := setup(t)
+	e.seedGolden(t)
+	cited := []string{"g-1", "g-2", "f-3", "s-claude-9d95da1d-11b0-4c87-b033-467c9c50e349"}
+	t.Setenv("FAKE_STDOUT", "Suggestion. Evidence: g-1, g-2, f-3 (inference), "+cited[3]+".")
+	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(runDir(e.cfg, now0), "timeline.html")
+	page := read(t, path)
+	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("timeline.html: %v, %v", fi, err)
+	}
+	report := read(t, filepath.Join(runDir(e.cfg, now0), "report.md"))
+	for _, id := range cited {
+		if !strings.Contains(report, id) {
+			t.Fatalf("report does not cite %s: %s", id, report)
+		}
+		if !pageHas(page, id) {
+			t.Errorf("%s is cited by the report but not on the timeline", id)
+		}
+	}
+	latest := filepath.Join(e.cfg.DataDir, "timelines", "latest.html")
+	if got := read(t, latest); got != page {
+		t.Error("latest.html differs from the run's timeline.html")
+	}
+	if _, err := os.Stat(latest + ".tmp"); err == nil {
+		t.Error("temporary file left behind")
+	}
+}
+
+// TestTimelineFailureDoesNotFailTheRun makes the latest copy impossible to
+// write. The run keeps its status and its report; the page in the run
+// directory is still there.
+func TestTimelineFailureDoesNotFailTheRun(t *testing.T) {
+	e := setup(t)
+	if err := os.WriteFile(filepath.Join(e.cfg.DataDir, "timelines"), nil, 0o600); err != nil { // a file where the directory goes
+		t.Fatal(err)
+	}
+	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		t.Fatalf("a timeline error must not fail the run: %v", err)
+	}
+	if rec := readRun(t, e.cfg, now0); rec.Status != StatusOK || len(rec.Errors) != 0 {
+		t.Errorf("run.json = %+v", rec)
+	}
+	read(t, filepath.Join(runDir(e.cfg, now0), "report.md"))
+	read(t, filepath.Join(runDir(e.cfg, now0), "timeline.html"))
 }

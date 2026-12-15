@@ -20,7 +20,7 @@ func runTimeline(args []string) error {
 	fs.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
 	since := fs.String("since", "", "window start, YYYY-MM-DD or RFC3339 (default 7 days before until)")
 	until := fs.String("until", "", "window end, YYYY-MM-DD or RFC3339 (default now)")
-	gap := fs.Duration("gap", 30*time.Minute, "longest gap inside one block")
+	gap := fs.Duration("gap", timeline.DefaultGap, "longest gap inside one block")
 	out := fs.String("out", "", "output file (default <data dir>/timelines/<window>.html)")
 	fs.Parse(args)
 	if fs.NArg() > 0 {

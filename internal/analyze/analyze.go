@@ -5,7 +5,7 @@
 // Layout of reports/<run-id>/:
 //
 //	bundle/<project>/{git,commits,sessions}.md, bundle/unassigned/focus.md, bundle/gaps.md
-//	findings/<folder>.md, report.md, run.json
+//	findings/<folder>.md, report.md, run.json, timeline.html
 package analyze
 
 import (
@@ -143,6 +143,11 @@ func Run(cfg config.Config, opts Options) error {
 	}
 	if err := writeFile(filepath.Join(dir, "run.json"), string(b)+"\n"); err != nil {
 		return err
+	}
+	if status != StatusFailed {
+		if err := r.writeTimeline(); err != nil {
+			fmt.Fprintf(os.Stderr, "analyze: timeline: %v\n", err)
+		}
 	}
 	if status == StatusFailed {
 		return fmt.Errorf("analyze: status %s, see %s", status, filepath.Join(dir, "run.json"))

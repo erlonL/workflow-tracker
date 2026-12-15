@@ -20,6 +20,9 @@ import (
 	"github.com/erlonL/workflow-tracker/internal/transcripts"
 )
 
+// DefaultGap is the longest gap inside one block.
+const DefaultGap = 30 * time.Minute
+
 // Unassigned is the lane of records with no project.
 const Unassigned = "unassigned"
 

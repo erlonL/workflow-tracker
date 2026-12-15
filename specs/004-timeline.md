@@ -77,6 +77,10 @@ Focus events join a block only when they carry a project. Focus without a projec
 - Read-only on the database and the archive. Exit code is non-zero on a read error, and the message names the step, as `analyze` does.
 - A repository that cannot be read is listed in a `gaps` panel of the file and drawn as an empty lane. It does not stop the run.
 
+### Update with the analysis
+
+`workflow-tracker analyze` writes the timeline of its own window to `reports/<run-id>/timeline.html`, after `report.md` and `run.json`, and copies it to `<data dir>/timelines/latest.html`, replacing the file in one step. The page and the report cover the same window, so every ID the report cites is on the page. A run that failed writes no timeline. The timeline is a view over the recorded data and needs nothing from the analysis, so an error while writing it is printed and does not change the run's status. Both files are mode 0600 under the data directory, not under `site/`.
+
 ## Detailed Implementation Plan
 
 1. `internal/timeline`: load events from the sources above into one list of `{lane, kind, id, start, end, label}`. Unit tests with a fixed fixture.
