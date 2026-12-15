@@ -72,5 +72,63 @@
         "text": "Split tasks by difficulty too, after one plan gave a single Sonnet subagent 11 fixes, easy and hard mixed."
       }
     ]
+  },
+  {
+    "id": "verify-before-done",
+    "title": "Run and state the check before saying it works",
+    "problem": "In four sessions, the agent reported a change as done before running any check. A CSS change shipped without a visual check. A shell profile edit was declared working, and I had to paste the failing output again. In another session I had to ask how the work was tested.",
+    "where": "It affected UI work in a web app and a shell profile edit in a CLI session.",
+    "decision": "A hook adds verification rules to a random half of sessions. The agent states its check first and runs only read-only checks. It asks before any check that changes source, deploys, pushes, or touches outside data.",
+    "accepted": "2026-12-14T21:48:38-03:00",
+    "metric": {
+      "kind": "none",
+      "turns": "playwright|npm (run )?(build|test|lint)|npx (tsc|playwright)|screenshot",
+      "note": "The check varies by task and is not visible as one command pattern, so a script cannot tell whether it was followed."
+    },
+    "updates": [],
+    "source": "20261214T022622Z#1"
+  },
+  {
+    "id": "settled-decisions-in-instructions-file",
+    "title": "Write settled design decisions into the instructions file",
+    "problem": "An agent proposed a design where the server called the phone directly. I corrected it for security reasons. The next handoff prompt then re-covered a WebSocket transport I had already settled, so I asked for a shorter rewrite. The decisions existed only in a research doc.",
+    "where": "One project with a phone-to-server relay, across two consecutive sessions.",
+    "decision": "I record settled decisions as a short section in the project's instructions file. They bind until I say otherwise. I can still ask for work outside them without pushback.",
+    "accepted": "2026-12-14T21:49:08-03:00",
+    "metric": {
+      "kind": "none",
+      "note": "The decision is the content of an instructions file, which Bash commands do not show."
+    },
+    "updates": [],
+    "source": "20261214T022622Z#4"
+  },
+  {
+    "id": "site-copy-figures-and-fixes",
+    "title": "Site copy states a figure and the fix, not an action",
+    "problem": "I had an agent draft copy for a web page. In two sessions on one day I corrected it. The problem texts were generic, with no figure from the records. The closing lines gave an action or an invitation instead of the fix and its result. Each correction cost a rewrite after the first draft.",
+    "where": "It affected the copy for the decisions page on a web app, in two sessions on one day.",
+    "decision": "A copy rule now goes in the project instructions. Each problem text states a figure from the records. Each closing line states the fix and its measured result, not an action or an invitation. The closing-line text is settled in the plan.",
+    "accepted": "2026-12-14T21:49:26-03:00",
+    "metric": {
+      "kind": "none",
+      "note": "The rule is about the wording of site copy, which no Bash command shows."
+    },
+    "updates": [],
+    "source": "20261214T022622Z#12"
+  },
+  {
+    "id": "visual-checks-without-source-edits",
+    "title": "Check visually without editing app source",
+    "problem": "To get screenshots, I let an agent change a web app's source. In one session it switched the app to a static export and moved study data to localStorage. In another it copied a page aside, inserted a preview strip, then restored it. Separately, a second script string replacement silently removed declarations the first had added.",
+    "where": "Screenshot and recording work on a web app, plus script-based file edits.",
+    "decision": "Visual checks use a Playwright test or a throwaway page, never an app source edit. If the only route needs an app change, the agent asks first. After a script rewrites a file, grep the result before moving on.",
+    "accepted": "2026-12-14T21:52:24-03:00",
+    "metric": {
+      "kind": "none",
+      "note": "Whether a check changed app source, or whether the result was grepped, cannot be told from command patterns alone.",
+      "noTokens": "The decision is about edit safety and does not change how many tokens a task uses."
+    },
+    "updates": [],
+    "source": "20261214T022622Z#10"
   }
 ]

@@ -6,8 +6,8 @@
         "total": 77
       },
       "after": {
-        "followed": 27,
-        "total": 27
+        "followed": 47,
+        "total": 47
       },
       "days": [
         {
@@ -27,15 +27,15 @@
         },
         {
           "date": "2026-12-13",
-          "followed": 11,
-          "total": 11
+          "followed": 31,
+          "total": 31
         }
       ],
       "tokens": {
         "before": 27419,
         "after": 16085,
         "nBefore": 11,
-        "nAfter": 13
+        "nAfter": 19
       }
     },
     "git-noise": {
@@ -44,8 +44,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 39,
-        "total": 39
+        "followed": 116,
+        "total": 116
       },
       "days": [
         {
@@ -55,8 +55,13 @@
         },
         {
           "date": "2026-12-13",
-          "followed": 30,
-          "total": 30
+          "followed": 106,
+          "total": 106
+        },
+        {
+          "date": "2026-12-14",
+          "followed": 1,
+          "total": 1
         }
       ]
     },
@@ -66,8 +71,8 @@
         "total": 49
       },
       "after": {
-        "followed": 32,
-        "total": 32
+        "followed": 58,
+        "total": 58
       },
       "days": [
         {
@@ -87,10 +92,37 @@
         },
         {
           "date": "2026-12-13",
-          "followed": 12,
-          "total": 12
+          "followed": 32,
+          "total": 32
+        },
+        {
+          "date": "2026-12-14",
+          "followed": 6,
+          "total": 6
         }
       ]
+    },
+    "settled-decisions-in-instructions-file": {
+      "before": {
+        "followed": 0,
+        "total": 0
+      },
+      "after": {
+        "followed": 0,
+        "total": 0
+      },
+      "days": []
+    },
+    "site-copy-figures-and-fixes": {
+      "before": {
+        "followed": 0,
+        "total": 0
+      },
+      "after": {
+        "followed": 0,
+        "total": 0
+      },
+      "days": []
     },
     "subagent-models": {
       "before": {
@@ -98,8 +130,8 @@
         "total": 0
       },
       "after": {
-        "followed": 62,
-        "total": 69
+        "followed": 78,
+        "total": 86
       },
       "days": [
         {
@@ -114,17 +146,50 @@
         },
         {
           "date": "2026-12-13",
-          "followed": 1,
-          "total": 8
+          "followed": 17,
+          "total": 24
+        },
+        {
+          "date": "2026-12-14",
+          "followed": 0,
+          "total": 1
         }
       ],
       "tokens": {
         "before": null,
         "after": null,
         "nBefore": 0,
-        "nAfter": 81
+        "nAfter": 105
       }
+    },
+    "verify-before-done": {
+      "before": {
+        "followed": 0,
+        "total": 0
+      },
+      "after": {
+        "followed": 0,
+        "total": 0
+      },
+      "days": [],
+      "tokens": {
+        "before": null,
+        "after": null,
+        "nBefore": 81,
+        "nAfter": 0
+      }
+    },
+    "visual-checks-without-source-edits": {
+      "before": {
+        "followed": 0,
+        "total": 0
+      },
+      "after": {
+        "followed": 0,
+        "total": 0
+      },
+      "days": []
     }
   },
-  "measured": "2026-12-13"
+  "measured": "2026-12-14"
 }

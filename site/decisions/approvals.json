@@ -1,0 +1,42 @@
+[
+  {
+    "id": "verify-before-done",
+    "hash": "9cf370d5dd74fee2b8e919885243d27286b6a3559c28be939e74f295bed1a34b",
+    "at": "2026-12-14T21:48:38.32299731-03:00"
+  },
+  {
+    "id": "settled-decisions-in-instructions-file",
+    "hash": "930787fd1e11d4ccae16f3ad70a3ba1b7f2791686d01673ec2549420bc7fb416",
+    "at": "2026-12-14T21:49:08.798213428-03:00"
+  },
+  {
+    "id": "site-copy-figures-and-fixes",
+    "hash": "0c0337a015b6337d08e4bcbef6e07de2419eff796fee80282b7d0a1029d208df",
+    "at": "2026-12-14T21:49:26.557069738-03:00"
+  },
+  {
+    "id": "visual-checks-without-source-edits",
+    "hash": "41909b9a85acd569f4b970b9b2b984c61caa286334170be03b74f2eae0221e30",
+    "at": "2026-12-14T21:52:24.121652098-03:00"
+  },
+  {
+    "id": "commit-rules",
+    "hash": "5582a277a1ce5558651b025945f5e1c958aa36f9150a15ac7bbc4c6be37df410",
+    "at": "2026-12-14T22:00:11.092175686-03:00"
+  },
+  {
+    "id": "orca-hooks",
+    "hash": "6b88166ac04fa9db650ea8346e1c6f05b5c37a46a3abb25bcd1b354a8ad1a2ae",
+    "at": "2026-12-14T22:00:13.401232193-03:00"
+  },
+  {
+    "id": "git-noise",
+    "hash": "ab56a741909a1d422d0d5f4b126cefc5afa06bb8dca0348ac312530efdd2b1e0",
+    "at": "2026-12-14T22:00:14.798257381-03:00"
+  },
+  {
+    "id": "subagent-models",
+    "hash": "738f0bc85287c4672b0f30fc1270f50252050e0f161e2224f4f3a906ceade533",
+    "at": "2026-12-14T22:00:15.687492184-03:00"
+  }
+]
