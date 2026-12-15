@@ -23,6 +23,7 @@ const usage = `usage:
   workflow-tracker sync
   workflow-tracker analyze [--since DATE] [--until DATE] [--model M] [--effort E]
                            [--synth-model M] [--synth-effort E]
+  workflow-tracker timeline [--since DATE] [--until DATE] [--gap DURATION] [--out FILE]
   workflow-tracker decisions [--dir DIR]
   workflow-tracker decisions show|approve|reject|note|close|list|verify|backfill|approve-existing ...
   workflow-tracker accept N [--report ID] [--dir DIR] [--model M] [--note TEXT] [--force]
@@ -45,6 +46,8 @@ func main() {
 		err = runAnalyze(os.Args[2:])
 	case cmd == "accept" && len(os.Args) > 2:
 		err = runAccept(os.Args[2], os.Args[3:])
+	case cmd == "timeline":
+		err = runTimeline(os.Args[2:])
 	case cmd == "decisions":
 		err = runDecisions(os.Args[2:])
 	case (cmd == "status" || cmd == "install" || cmd == "uninstall") && len(os.Args) == 2:
