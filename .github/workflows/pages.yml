@@ -20,6 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Verify every published decision was approved
+        run: go run ./cmd/workflow-tracker decisions verify --dir site/decisions
       - uses: actions/setup-node@v4
         with:
           node-version: 22
