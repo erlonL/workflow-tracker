@@ -60,7 +60,7 @@ type env struct {
 func setup(t *testing.T) env {
 	t.Helper()
 	home := t.TempDir()
-	cfg := config.Config{DataDir: filepath.Join(home, "data"), CodeRoot: filepath.Join(home, "code")}
+	cfg := config.Config{DataDir: filepath.Join(home, "data"), CodeRoot: filepath.Join(home, "code"), Home: home}
 	if err := cfg.EnsureDataDirs(); err != nil {
 		t.Fatal(err)
 	}

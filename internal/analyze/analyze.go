@@ -4,7 +4,8 @@
 //
 // Layout of reports/<run-id>/:
 //
-//	bundle/<project>/{git,commits,sessions}.md, bundle/unassigned/focus.md, bundle/gaps.md
+//	bundle/<project>/{git,commits,sessions}.md, bundle/unassigned/focus.md, bundle/gaps.md,
+//	bundle/inventory.md
 //	findings/<folder>.md, report.md, run.json, timeline.html
 package analyze
 
@@ -364,6 +365,15 @@ func (r *run) do() (string, error) {
 	b.add(r, sessions, gitCmds, focus, commits, unparsed)
 	bundleDir := filepath.Join(r.dir, "bundle")
 	if err := b.write(bundleDir); err != nil {
+		return "", err
+	}
+	var projects []string
+	for _, n := range b.names() {
+		if n != unassigned {
+			projects = append(projects, n)
+		}
+	}
+	if err := writeFile(filepath.Join(bundleDir, "inventory.md"), inventory(r.cfg, projects)); err != nil {
 		return "", err
 	}
 

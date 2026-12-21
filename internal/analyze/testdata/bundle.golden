@@ -39,6 +39,30 @@
 ## Sync
 
 - warning: the newest sync run started 2026-10-01T00:00:00Z, more than 30 days ago; uncopied transcripts may have been pruned
+== inventory.md ==
+# Inventory
+
+What the author already has. Read the instruction files for their content.
+
+## Skills
+
+- none
+
+## Instruction files
+
+- none
+
+## Hooks
+
+- none
+
+## Permission rules
+
+- none
+
+## Commands and agents
+
+- none
 == other/git.md ==
 # Git commands: other
 
