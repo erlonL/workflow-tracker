@@ -146,5 +146,21 @@
     },
     "updates": [],
     "source": "20261221T033459Z#2"
+  },
+  {
+    "id": "screenshot-after-ui-edits",
+    "title": "Screenshot every UI edit before calling it done",
+    "problem": "In eight retros from one web app, the agent reported UI edits as done after a type-check only. It never looked at the rendered page. Layout and visual mistakes could pass unseen, and I had to find them myself in the browser.",
+    "where": "Across eight sessions on one web app, UI work was reported finished without being viewed.",
+    "decision": "After any UI edit, the agent captures the page with the ui-shot skill and describes the screenshots, or says first that it cannot. Layout moves need a text mock and my OK first. Small tweaks get a one-line note.",
+    "accepted": "2026-12-21T10:04:58-03:00",
+    "metric": {
+      "kind": "skill",
+      "skill": "ui-shot",
+      "turns": "playwright|chromium|screenshot",
+      "unit": "matching tasks used the skill"
+    },
+    "updates": [],
+    "source": "20261211T004821Z#4"
   }
 ]
