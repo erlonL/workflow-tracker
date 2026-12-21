@@ -1,5 +1,12 @@
 # Workflow tracker
 
+## Glossary
+
+- **Cluster**: grouping events into blocks by time gap in the timeline (spec 004, "Clustering"). **Job similarity** is grouping across sessions, a different thing.
+- **Consolidate docs**: grep the whole repo for the topic first, then merge into one place. Temporal material lives in spec 003 only.
+- **Repositories seen**: the project directories in the Claude transcripts. The copy kept past the 30-day deletion is `~/.local/share/workflow-tracker/transcripts/`; the live one is `~/.claude/projects/`.
+- **H1, H2, …**: the numbered hypotheses in `specs/003-decision-workflow-temporal.md`, section "Hypotheses". Spell out the hypothesis on first use in new text.
+
 ## Published decisions
 
 - `site/decisions/decisions.json` and `approvals.json` are public. Change them through `workflow-tracker decisions` commands.

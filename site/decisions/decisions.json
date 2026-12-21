@@ -144,7 +144,12 @@
       "turns": "git push -u|git push --set-upstream|gh pr create|gh pr checks",
       "unit": "matching tasks used the skill"
     },
-    "updates": [],
+    "updates": [
+      {
+        "date": "2026-12-21",
+        "text": "Each project now has a Shipping section and a deploy note. Two projects had no check before merge, so they got one. previsao-onibus got a script for its manual Worker deploy, and cinemETL’s note records that merging deploys its Worker."
+      }
+    ],
     "source": "20261221T033459Z#2"
   },
   {
@@ -162,5 +167,19 @@
     },
     "updates": [],
     "source": "20261211T004821Z#4"
+  },
+  {
+    "id": "define-repositories-seen",
+    "title": "Say where 'repositories seen' comes from",
+    "problem": "I asked an agent for the \"repositories seen\" list without saying where that data lives. The agent had to guess a source. The term means the project directories in the Claude transcripts. I had to explain it again, and the agent searched widely for the list.",
+    "where": "It affected one session in a developer-tools project where I asked for that list.",
+    "decision": "I add a glossary line to the project instruction file. \"Repositories seen\" means the project directories in the Claude transcripts. A copy is kept past the 30-day deletion, and the live copy is in the Claude projects folder.",
+    "accepted": "2026-12-21T10:49:41-03:00",
+    "metric": {
+      "kind": "none",
+      "note": "Whether I stop restating a term is a judgment about the conversation, and no command shows it."
+    },
+    "updates": [],
+    "source": "20261221T033459Z#7"
   }
 ]
