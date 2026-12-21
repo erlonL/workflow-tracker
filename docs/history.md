@@ -15,4 +15,4 @@ Open work is tracked as GitHub issues, grouped by milestone.
 
 ## Earlier drafts and review reports
 
-The first drafts of spec 002 (the broad-scope draft, the pre-review text and the pre-simplification text), the reports of both review runs, the code review of phases 1-4 and the review of spec 003's first draft were removed from the tree once the specs and issues carried their outcomes. They remain in Git history at commit `53bca5d`, under `design_draft.md`, `*_report.md` and `docs/archive/` and `docs/reviews/`.
+The first drafts of spec 002 (the broad-scope draft, the pre-review text and the pre-simplification text), the reports of both review runs, and the review of spec 003's first draft were removed from the tree once the specs and issues carried their outcomes. They remain in Git history at commit `53bca5d`, under `design_draft.md`, `*_report.md`, `docs/archive/` and `docs/reviews/2026-12-13-spec-003/`.
