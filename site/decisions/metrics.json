@@ -6,8 +6,8 @@
         "total": 77
       },
       "after": {
-        "followed": 109,
-        "total": 109
+        "followed": 132,
+        "total": 132
       },
       "days": [
         {
@@ -54,13 +54,23 @@
           "date": "2026-12-19",
           "followed": 6,
           "total": 6
+        },
+        {
+          "date": "2026-12-20",
+          "followed": 1,
+          "total": 1
+        },
+        {
+          "date": "2026-12-21",
+          "followed": 22,
+          "total": 22
         }
       ],
       "tokens": {
         "before": 27419,
-        "after": 20098,
+        "after": 19022,
         "nBefore": 11,
-        "nAfter": 51
+        "nAfter": 64
       }
     },
     "define-repositories-seen": {
@@ -80,8 +90,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 519,
-        "total": 519
+        "followed": 641,
+        "total": 641
       },
       "days": [
         {
@@ -116,8 +126,18 @@
         },
         {
           "date": "2026-12-19",
-          "followed": 93,
-          "total": 93
+          "followed": 109,
+          "total": 109
+        },
+        {
+          "date": "2026-12-20",
+          "followed": 6,
+          "total": 6
+        },
+        {
+          "date": "2026-12-21",
+          "followed": 100,
+          "total": 100
         }
       ]
     },
@@ -127,8 +147,8 @@
         "total": 49
       },
       "after": {
-        "followed": 178,
-        "total": 178
+        "followed": 202,
+        "total": 202
       },
       "days": [
         {
@@ -175,6 +195,16 @@
           "date": "2026-12-19",
           "followed": 49,
           "total": 49
+        },
+        {
+          "date": "2026-12-20",
+          "followed": 3,
+          "total": 3
+        },
+        {
+          "date": "2026-12-21",
+          "followed": 21,
+          "total": 21
         }
       ]
     },
@@ -184,19 +214,25 @@
         "total": 51
       },
       "after": {
-        "followed": 0,
-        "total": 0
+        "followed": 1,
+        "total": 2
       },
-      "days": [],
+      "days": [
+        {
+          "date": "2026-12-21",
+          "followed": 1,
+          "total": 2
+        }
+      ],
       "tokens": {
         "before": null,
         "after": null,
         "nBefore": 51,
-        "nAfter": 0
+        "nAfter": 2
       },
       "skill": {
-        "uses": 0,
-        "tokens": 0
+        "uses": 1,
+        "tokens": 24398
       }
     },
     "settled-decisions-in-instructions-file": {
@@ -216,19 +252,25 @@
         "total": 29
       },
       "after": {
-        "followed": 0,
-        "total": 0
+        "followed": 1,
+        "total": 5
       },
-      "days": [],
+      "days": [
+        {
+          "date": "2026-12-21",
+          "followed": 1,
+          "total": 5
+        }
+      ],
       "tokens": {
-        "before": null,
-        "after": null,
+        "before": 15299,
+        "after": 24803,
         "nBefore": 29,
-        "nAfter": 0
+        "nAfter": 5
       },
       "skill": {
-        "uses": 0,
-        "tokens": 0
+        "uses": 1,
+        "tokens": 3605
       }
     },
     "site-copy-figures-and-fixes": {
@@ -297,9 +339,9 @@
       "days": [],
       "tokens": {
         "before": 14164,
-        "after": 24571,
+        "after": 25695,
         "nBefore": 81,
-        "nAfter": 124
+        "nAfter": 138
       }
     },
     "visual-checks-without-source-edits": {
