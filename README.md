@@ -66,6 +66,8 @@ make install
 
 `uninstall` removes the units, binary and extension, and unsets `trace2.eventTarget` only if it still points at the tracker. It keeps your data.
 
+How the site is published and how to roll it back: [docs/deploying.md](docs/deploying.md).
+
 ## Where things live
 
 - Data: `$XDG_DATA_HOME/workflow-tracker` (default `~/.local/share/workflow-tracker`): `tracker.db`, `focus/`, `trace2/`, `transcripts/`, `digests/`, `reports/`, `decisions/` (the state log and staged drafts).
