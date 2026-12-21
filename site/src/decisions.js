@@ -1,6 +1,7 @@
 import './styles.css';
 import decisions from '../decisions/decisions.json';
 import metrics from '../decisions/metrics.json';
+import { promptFor, promptForAll } from './steal.js';
 
 const add = (parent, tag, text, cls) => {
   const n = document.createElement(tag);
@@ -43,10 +44,40 @@ const label = (d) => {
 };
 const haystack = (d) => [d.title, d.problem, d.where, d.decision, ...d.updates.map((u) => u.text)].join(' ').toLowerCase();
 
+// A decision with kind "none" is not measured, and its status already says so.
+const kindTag = (parent, d) => d.metric.kind !== 'none' && add(parent, 'code', d.metric.kind, 'tag');
+
+// Steal this: copies a prompt for the visitor's own agent. If the clipboard is
+// blocked, the prompt is shown in a read-only box to copy by hand.
+const base = () => `${location.origin}${location.pathname}`;
+function stealButton(btn, text) {
+  btn.addEventListener('click', async () => {
+    const idle = btn.dataset.idle;
+    try {
+      await navigator.clipboard.writeText(text());
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = idle; }, 2000);
+    } catch {
+      let box = btn.parentElement.querySelector('textarea');
+      if (!box) {
+        box = document.createElement('textarea');
+        box.readOnly = true;
+        box.className = 'steal-box';
+        box.setAttribute('aria-label', 'Prompt to copy');
+        btn.parentElement.appendChild(box);
+      }
+      box.value = text();
+      box.rows = 12;
+      box.select();
+    }
+  });
+}
+const setLabel = (btn, label) => { btn.dataset.idle = label; btn.textContent = label; };
+
 // Meta: the metric kind as a tag, then the status. Only a decision not followed gets the pill.
 function meta(parent, d) {
   const n = add(parent, 'span', '', 'meta');
-  add(n, 'code', d.metric.kind, 'tag');
+  kindTag(n, d);
   const s = label(d);
   if (s) add(n, 'span', s[0], s[1] === 'bad' ? 'pill' : '');
   return n;
@@ -54,6 +85,9 @@ function meta(parent, d) {
 
 // ---------- index ----------
 const q = $('#q');
+const stealAll = $('#steal');
+let shown = [];
+stealButton(stealAll, () => promptForAll(shown, base()));
 function renderList() {
   const term = q.value.trim().toLowerCase();
   const list = $('#list');
@@ -73,6 +107,9 @@ function renderList() {
   });
   $('#count').textContent = `${hits.length} ${hits.length === 1 ? 'decision' : 'decisions'}`;
   $('#empty').hidden = hits.length > 0;
+  shown = hits;
+  stealAll.hidden = hits.length === 0;
+  setLabel(stealAll, `Steal these ${hits.length}`);
   const url = new URL(location.href);
   term ? url.searchParams.set('q', q.value.trim()) : url.searchParams.delete('q');
   history.replaceState(null, '', url);
@@ -91,9 +128,16 @@ function renderEntry(d) {
   add(e, 'h1', d.title);
   const mt = add(e, 'p', '', 'meta');
   add(mt, 'span', day(d));
-  add(mt, 'code', d.metric.kind, 'tag');
+  kindTag(mt, d);
   const s = label(d);
   if (s) add(mt, 'span', s[0], s[1] === 'bad' ? 'pill' : '');
+
+  const steal = add(e, 'div', '', 'steal');
+  const btn = add(steal, 'button', '', 'btn btn-secondary btn-sm');
+  btn.type = 'button';
+  setLabel(btn, 'Steal this');
+  add(steal, 'p', 'Copies a prompt for your coding agent. It proposes the change and waits for your yes.', 'hint');
+  stealButton(btn, () => promptFor(d, base()));
 
   const body = add(e, 'div', '', 'body');
   const section = (parent, heading) => {

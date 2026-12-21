@@ -99,6 +99,11 @@ a { color: inherit; text-decoration: none; }
 .filters input:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 1px; }
 .filters .count { flex: none; font-size: 13px; color: var(--text-muted); }
 
+.filters .btn { flex: none; }
+.steal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 20px; }
+.steal .hint { font-size: 13px; color: var(--text-muted); }
+.steal-box { flex: 1 1 100%; padding: 10px 12px; font: 13px/1.5 var(--mono); color: var(--text-body); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); resize: vertical; }
+
 .group { margin-top: 32px; }
 .group h2 { font-size: 20px; line-height: 1.25; letter-spacing: -.015em; font-weight: 700; }
 .group ul { margin-top: 8px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
