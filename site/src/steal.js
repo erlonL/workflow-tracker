@@ -33,19 +33,3 @@ export function promptFor(d, base) {
     WAIT,
   ].join('\n');
 }
-
-// promptForAll builds one prompt that covers every decision in ds.
-export function promptForAll(ds, base) {
-  const items = ds.map((d, i) => `Decision ${i + 1} (${base}#${d.id})\n${body(d)}`);
-  return [
-    `A developer published ${ds.length} changes to how they work with coding agents. Help me adopt the ones that fit my own project.`,
-    '',
-    items.join('\n\n'),
-    '',
-    'Do this, in order:',
-    READ,
-    '2. For each decision, decide whether the idea applies to my project. Say why for each one that does not.',
-    `3. For the ones that apply, propose ${CHANGE}. Then ask which ones I want.`,
-    WAIT,
-  ].join('\n');
-}

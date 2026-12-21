@@ -1,7 +1,7 @@
 import './styles.css';
 import decisions from '../decisions/decisions.json';
 import metrics from '../decisions/metrics.json';
-import { promptFor, promptForAll } from './steal.js';
+import { promptFor } from './steal.js';
 
 const add = (parent, tag, text, cls) => {
   const n = document.createElement(tag);
@@ -47,16 +47,42 @@ const haystack = (d) => [d.title, d.problem, d.where, d.decision, ...d.updates.m
 // A decision with kind "none" is not measured, and its status already says so.
 const kindTag = (parent, d) => d.metric.kind !== 'none' && add(parent, 'code', d.metric.kind, 'tag');
 
-// Steal this: copies a prompt for the visitor's own agent. If the clipboard is
-// blocked, the prompt is shown in a read-only box to copy by hand.
+// Steal this: an icon button that copies a prompt for the visitor's own agent.
+// If the clipboard is blocked, the prompt is shown in a read-only box to copy by hand.
 const base = () => `${location.origin}${location.pathname}`;
-function stealButton(btn, text) {
+const SVG = 'http://www.w3.org/2000/svg';
+const COPY = ['M5 15V6a2 2 0 0 1 2-2h9', 'M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z'];
+const CHECK = ['M5 12.5l4.5 4.5L19 7.5'];
+function icon(paths) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'ico sm');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  paths.forEach((d) => {
+    const p = document.createElementNS(SVG, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  });
+  return svg;
+}
+function stealButton(btn, status, text) {
+  btn.replaceChildren(icon(COPY));
   btn.addEventListener('click', async () => {
-    const idle = btn.dataset.idle;
     try {
       await navigator.clipboard.writeText(text());
-      btn.textContent = 'Copied';
-      setTimeout(() => { btn.textContent = idle; }, 2000);
+      btn.replaceChildren(icon(CHECK));
+      btn.classList.add('done');
+      status.textContent = 'Copied';
+      setTimeout(() => {
+        btn.replaceChildren(icon(COPY));
+        btn.classList.remove('done');
+        status.textContent = '';
+      }, 2000);
     } catch {
       let box = btn.parentElement.querySelector('textarea');
       if (!box) {
@@ -72,7 +98,6 @@ function stealButton(btn, text) {
     }
   });
 }
-const setLabel = (btn, label) => { btn.dataset.idle = label; btn.textContent = label; };
 
 // Meta: the metric kind as a tag, then the status. Only a decision not followed gets the pill.
 function meta(parent, d) {
@@ -85,9 +110,6 @@ function meta(parent, d) {
 
 // ---------- index ----------
 const q = $('#q');
-const stealAll = $('#steal');
-let shown = [];
-stealButton(stealAll, () => promptForAll(shown, base()));
 function renderList() {
   const term = q.value.trim().toLowerCase();
   const list = $('#list');
@@ -107,9 +129,6 @@ function renderList() {
   });
   $('#count').textContent = `${hits.length} ${hits.length === 1 ? 'decision' : 'decisions'}`;
   $('#empty').hidden = hits.length > 0;
-  shown = hits;
-  stealAll.hidden = hits.length === 0;
-  setLabel(stealAll, `Steal these ${hits.length}`);
   const url = new URL(location.href);
   term ? url.searchParams.set('q', q.value.trim()) : url.searchParams.delete('q');
   history.replaceState(null, '', url);
@@ -125,19 +144,20 @@ function renderEntry(d) {
   const back = add(crumb, 'a', 'Decisions', 'text');
   back.href = `./${location.search}`;
   crumb.append(` / ${day(d)}`);
-  add(e, 'h1', d.title);
+  const head = add(e, 'div', '', 'entry-head');
+  add(head, 'h1', d.title);
+  const btn = add(head, 'button', '', 'copy');
+  btn.type = 'button';
+  btn.title = 'Copy a prompt for your coding agent. It proposes the change and waits for your yes.';
+  btn.setAttribute('aria-label', 'Copy a prompt for your coding agent');
+  const status = add(head, 'span', '', 'sr-only');
+  status.setAttribute('aria-live', 'polite');
+  stealButton(btn, status, () => promptFor(d, base()));
   const mt = add(e, 'p', '', 'meta');
   add(mt, 'span', day(d));
   kindTag(mt, d);
   const s = label(d);
   if (s) add(mt, 'span', s[0], s[1] === 'bad' ? 'pill' : '');
-
-  const steal = add(e, 'div', '', 'steal');
-  const btn = add(steal, 'button', '', 'btn btn-secondary btn-sm');
-  btn.type = 'button';
-  setLabel(btn, 'Steal this');
-  add(steal, 'p', 'Copies a prompt for your coding agent. It proposes the change and waits for your yes.', 'hint');
-  stealButton(btn, () => promptFor(d, base()));
 
   const body = add(e, 'div', '', 'body');
   const section = (parent, heading) => {
