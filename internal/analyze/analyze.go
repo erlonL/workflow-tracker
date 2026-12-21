@@ -5,7 +5,7 @@
 // Layout of reports/<run-id>/:
 //
 //	bundle/<project>/{git,commits,sessions}.md, bundle/unassigned/focus.md, bundle/gaps.md,
-//	bundle/inventory.md
+//	bundle/inventory.md, bundle/timeline.md
 //	findings/<folder>.md, report.md, run.json, timeline.html
 package analyze
 
@@ -26,6 +26,7 @@ import (
 	"github.com/erlonL/workflow-tracker/internal/config"
 	"github.com/erlonL/workflow-tracker/internal/gitrepo"
 	"github.com/erlonL/workflow-tracker/internal/store"
+	"github.com/erlonL/workflow-tracker/internal/timeline"
 	"github.com/erlonL/workflow-tracker/internal/transcripts"
 )
 
@@ -374,6 +375,15 @@ func (r *run) do() (string, error) {
 		}
 	}
 	if err := writeFile(filepath.Join(bundleDir, "inventory.md"), inventory(r.cfg, projects)); err != nil {
+		return "", err
+	}
+	// The text timeline is a view over the recorded data. When it cannot be
+	// built, the run goes on and gaps.md says so.
+	if d, err := timeline.Load(r.cfg, r.st, r.since, r.until); err != nil {
+		if err := appendFile(filepath.Join(bundleDir, "gaps.md"), "\n## Timeline summary\n\n- not written: "+strings.Join(strings.Fields(err.Error()), " ")+"\n"); err != nil {
+			return "", err
+		}
+	} else if err := writeFile(filepath.Join(bundleDir, "timeline.md"), timeline.Summary(d, timeline.DefaultGap)); err != nil {
 		return "", err
 	}
 

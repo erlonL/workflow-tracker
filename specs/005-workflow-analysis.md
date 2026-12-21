@@ -87,7 +87,9 @@ Each suggestion states its mechanism. A suggestion that proposes only an instruc
 - Active span of the day and the blocks of each lane, with start, end and the session and commit IDs in it.
 - Peak number of sessions open at once and the periods it lasted.
 - Number of switches between lanes, and the idle gaps longer than 2 hours.
-- Sessions that wait for the author: the user-message gaps already in the digest.
+- Focus time per app, without a project.
+
+Days and times are in the local zone. Waits inside a session are in the retros, not here.
 
 `analyze` writes it to `bundle/timeline.md`. Focus without a project is listed as such and labelled "(inference)" if linked to a project.
 

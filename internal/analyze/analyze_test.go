@@ -609,6 +609,9 @@ func TestGoldenBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := runDir(e.cfg, now0)
+	if tl := read(t, filepath.Join(dir, "bundle", "timeline.md")); !strings.Contains(tl, "# Timeline summary") {
+		t.Errorf("bundle/timeline.md has no summary:\n%s", tl)
+	}
 
 	// Bundle contents, with temp paths and the key-dependent retro name normalized.
 	var sb strings.Builder
@@ -618,6 +621,9 @@ func TestGoldenBundle(t *testing.T) {
 			return err
 		}
 		rel, _ := filepath.Rel(bundleDir, p)
+		if rel == "timeline.md" {
+			return nil // day boundaries and times follow the machine's zone
+		}
 		fmt.Fprintf(&sb, "== %s ==\n%s", rel, read(t, p))
 		return nil
 	})
