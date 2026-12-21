@@ -49,6 +49,8 @@ func (e Env) Status() error {
 	}
 
 	fmt.Fprintf(w, "last analysis:   %s\n", lastAnalysis(c.ReportsDir()))
+	fmt.Fprintf(w, "last workflow:   %s\n", lastWorkflow(c.ReportsDir()))
+	fmt.Fprintf(w, "profile:         %s\n", profileAge(filepath.Join(c.DataDir, "profile.md")))
 
 	for _, t := range timers {
 		out, _ := e.Run("systemctl", "--user", "is-active", t)
@@ -97,4 +99,22 @@ func lastAnalysis(reportsDir string) string {
 		return "unreadable " + p
 	}
 	return fmt.Sprintf("%s (window ends %s)", rec.Status, rec.Until)
+}
+
+// lastWorkflow returns the run ID of the newest workflow.md, or "none".
+func lastWorkflow(reportsDir string) string {
+	paths, _ := filepath.Glob(filepath.Join(reportsDir, "*", "workflow.md"))
+	if len(paths) == 0 {
+		return "none"
+	}
+	return filepath.Base(filepath.Dir(paths[len(paths)-1])) // run IDs sort by time
+}
+
+// profileAge returns how long ago the profile was changed, or "missing".
+func profileAge(path string) string {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "missing (" + path + ")"
+	}
+	return fmt.Sprintf("changed %d days ago", int(time.Since(fi.ModTime()).Hours()/24))
 }

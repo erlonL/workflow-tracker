@@ -34,7 +34,7 @@ func TestRetroRetriedNextRun(t *testing.T) {
 				t.Setenv("FAKE_FAIL", observePrefix)
 			}
 			// Run 1: the retro is pending or fails.
-			_ = Run(e.cfg, Options{Since: since0})
+			_ = Run(e.cfg, Options{NoWorkflow: true, Since: since0})
 			dir1 := runDir(e.cfg, now0)
 			if g := read(t, filepath.Join(dir1, "bundle", "gaps.md")); !strings.Contains(g, "session "+longID) {
 				t.Fatalf("run 1 gaps.md does not list the session: %s", g)
@@ -48,7 +48,7 @@ func TestRetroRetriedNextRun(t *testing.T) {
 			// would not start at its until.)
 			t.Setenv("FAKE_FAIL", "")
 			setNow(t, now1)
-			if err := Run(e.cfg, Options{Since: now0}); err != nil {
+			if err := Run(e.cfg, Options{NoWorkflow: true, Since: now0}); err != nil {
 				t.Fatal(err)
 			}
 			dir2 := runDir(e.cfg, now1)
@@ -72,7 +72,7 @@ func TestRetroRetriedNextRun(t *testing.T) {
 			now2 := now1.Add(24 * time.Hour)
 			setNow(t, now2)
 			n := len(e.calls(t))
-			if err := Run(e.cfg, Options{Since: now1}); err != nil {
+			if err := Run(e.cfg, Options{NoWorkflow: true, Since: now1}); err != nil {
 				t.Fatal(err)
 			}
 			if got := len(e.calls(t)); got != n {
@@ -87,7 +87,7 @@ func TestRetroRetriedNextRun(t *testing.T) {
 func TestRetroRetryLimit(t *testing.T) {
 	e := setup(t)
 	e.archive(t, "session-plan-continuation.jsonl", oldMtime) // ends 2026-12-08T18:06Z
-	if err := Run(e.cfg, Options{Since: time.Date(2026, 12, 15, 19, 0, 0, 0, time.UTC),
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: time.Date(2026, 12, 15, 19, 0, 0, 0, time.UTC),
 		Until: time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestFailedSubrunInGaps(t *testing.T) {
 	e := setup(t)
 	e.seedGolden(t)
 	t.Setenv("FAKE_FAIL", "/bundle/other")
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	g := read(t, filepath.Join(runDir(e.cfg, now0), "bundle", "gaps.md"))
@@ -157,7 +157,7 @@ func TestNoRecordsNotFailed(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(e.calls(t)); n != 0 {

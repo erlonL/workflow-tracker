@@ -6,7 +6,7 @@
 //
 //	bundle/<project>/{git,commits,sessions}.md, bundle/unassigned/focus.md, bundle/gaps.md,
 //	bundle/inventory.md, bundle/timeline.md
-//	findings/<folder>.md, report.md, run.json, timeline.html
+//	findings/<folder>.md, report.md, workflow.md, run.json, timeline.html
 package analyze
 
 import (
@@ -42,6 +42,8 @@ type Options struct {
 	Parallel int
 	// All includes sessions that an earlier run already covered.
 	All bool
+	// NoWorkflow skips the workflow step (spec 005).
+	NoWorkflow bool
 }
 
 // Run statuses in run.json.
@@ -118,6 +120,7 @@ type run struct {
 	errs           []stepError
 	parallel       int
 	all            bool
+	noWorkflow     bool
 	covered        map[string]bool // "<session id> <key>" of earlier runs
 	mu             sync.Mutex      // guards steps
 	steps          []stepTiming
@@ -163,7 +166,7 @@ func Run(cfg config.Config, opts Options) error {
 	}
 
 	r := &run{cfg: cfg, st: st, now: now, since: since, until: until, dir: dir,
-		session: opts.Session, synth: opts.Synth, parallel: max(opts.Parallel, 1), all: opts.All,
+		session: opts.Session, synth: opts.Synth, parallel: max(opts.Parallel, 1), all: opts.All, noWorkflow: opts.NoWorkflow,
 		covered: coveredSessions(cfg.ReportsDir())}
 	started := time.Now()
 	status, err := r.do()
@@ -421,10 +424,36 @@ func (r *run) do() (string, error) {
 			"{{project}}", project, "{{transcripts}}", r.cfg.TranscriptsDir()).Replace(subrunPrompt)
 		subruns = append(subruns, &subrun{name: name, prompt: prompt, addDirs: addDirs})
 	}
-	r.each(len(subruns), func(i int) {
+	// The workflow step shares the pool with the sub-runs, as its last item.
+	// It does not read their findings, and the merge does not read its output.
+	var wf struct {
+		out string
+		err error
+	}
+	runWorkflow := !r.noWorkflow && withRecords > 0
+	note := ""
+	if runWorkflow {
+		note = r.profileNote(bundleDir)
+	}
+	n := len(subruns)
+	if runWorkflow {
+		n++
+	}
+	r.each(n, func(i int) {
+		if i == len(subruns) {
+			wf.out, wf.err = r.workflow(bundleDir, b.ids, note)
+			return
+		}
 		s := subruns[i]
 		s.out, s.err = r.exec("subrun "+s.name, r.synth, s.addDirs, s.prompt)
 	})
+	if runWorkflow {
+		if wf.err != nil {
+			r.fail("workflow", wf.err)
+		} else if err := writeFile(filepath.Join(r.dir, "workflow.md"), wf.out); err != nil {
+			return "", err
+		}
+	}
 	withFindings := map[string]bool{}
 	for _, s := range subruns {
 		if s.err != nil {

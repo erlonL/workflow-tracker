@@ -17,7 +17,7 @@ const stepsLongID = "9d95da1d-11b0-4c87-b033-467c9c50e349"
 func TestRunRecordsStepsAndCovered(t *testing.T) {
 	e := setup(t)
 	p := e.archive(t, stepsLong, oldMtime)
-	if err := Run(e.cfg, Options{Since: since0, Session: Model{Name: "haiku"}}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0, Session: Model{Name: "haiku"}}); err != nil {
 		t.Fatal(err)
 	}
 	rec := readRun(t, e.cfg, now0)
@@ -49,7 +49,7 @@ func TestFailedRunCoversNothing(t *testing.T) {
 	e := setup(t)
 	e.archive(t, stepsLong, oldMtime)
 	t.Setenv("FAKE_FAIL", "/findings")
-	if err := Run(e.cfg, Options{Since: since0}); err == nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err == nil {
 		t.Fatal("Run succeeded with a failed merge")
 	}
 	if rec := readRun(t, e.cfg, now0); rec.Status != StatusFailed || len(rec.Covered) != 0 {
@@ -59,7 +59,7 @@ func TestFailedRunCoversNothing(t *testing.T) {
 	t.Setenv("FAKE_FAIL", "")
 	now1 := now0.Add(time.Hour)
 	setNow(t, now1)
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	if rec := readRun(t, e.cfg, now1); len(rec.Covered) != 1 {
@@ -76,7 +76,7 @@ func TestFailedRunCoversNothing(t *testing.T) {
 func TestGrownSessionIsAnalyzedAgain(t *testing.T) {
 	e := setup(t)
 	p := e.archive(t, stepsLong, oldMtime)
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	now1 := now0.Add(24 * time.Hour)
@@ -85,7 +85,7 @@ func TestGrownSessionIsAnalyzedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := len(e.calls(t))
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	var retros int
@@ -124,7 +124,7 @@ func maxConcurrent(t *testing.T, parallel int) int {
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(slowClaude), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := Run(e.cfg, Options{Since: since0, Parallel: parallel}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0, Parallel: parallel}); err != nil {
 		t.Fatal(err)
 	}
 	rec := readRun(t, e.cfg, now0)

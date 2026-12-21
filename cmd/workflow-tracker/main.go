@@ -22,7 +22,7 @@ import (
 const usage = `usage:
   workflow-tracker sync
   workflow-tracker analyze [--since DATE] [--until DATE] [--model M] [--effort E]
-                           [--synth-model M] [--synth-effort E] [--parallel N] [--all]
+                           [--synth-model M] [--synth-effort E] [--parallel N] [--all] [--no-workflow]
   workflow-tracker timeline [--since DATE] [--until DATE] [--gap DURATION] [--out FILE]
   workflow-tracker decisions [--dir DIR]
   workflow-tracker decisions show|approve|reject|note|close|list|verify|backfill|approve-existing ...
@@ -73,16 +73,18 @@ func runAnalyze(args []string) error {
 	synthEffort := fs.String("synth-effort", "", "effort level for per-project sub-runs and the merge")
 	parallel := fs.Int("parallel", 3, "number of claude runs at once for retros and sub-runs (1 runs one after another)")
 	all := fs.Bool("all", false, "also analyze sessions that an earlier run already covered")
+	noWorkflow := fs.Bool("no-workflow", false, "skip the workflow analysis (workflow.md)")
 	fs.Parse(args)
 	if fs.NArg() > 0 || *parallel < 1 {
 		fs.Usage()
 		os.Exit(2)
 	}
 	opts := analyze.Options{
-		Session:  analyze.Model{Name: *model, Effort: *effort},
-		Synth:    analyze.Model{Name: *synthModel, Effort: *synthEffort},
-		Parallel: *parallel,
-		All:      *all,
+		Session:    analyze.Model{Name: *model, Effort: *effort},
+		Synth:      analyze.Model{Name: *synthModel, Effort: *synthEffort},
+		Parallel:   *parallel,
+		All:        *all,
+		NoWorkflow: *noWorkflow,
 	}
 	var err error
 	if opts.Since, err = parseDate(*since); err != nil {

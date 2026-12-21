@@ -81,7 +81,7 @@ func TestReadOnlyGitOmitted(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	bundleDir := filepath.Join(runDir(e.cfg, now0), "bundle")

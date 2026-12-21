@@ -283,7 +283,7 @@ func TestWindow(t *testing.T) {
 			for _, p := range c.prev {
 				writeRun(t, e.cfg, p[0], p[1], p[2])
 			}
-			if err := Run(e.cfg, Options{Since: c.since}); err != nil {
+			if err := Run(e.cfg, Options{NoWorkflow: true, Since: c.since}); err != nil {
 				t.Fatal(err)
 			}
 			rec := readRun(t, e.cfg, now0)
@@ -296,7 +296,7 @@ func TestWindow(t *testing.T) {
 
 func TestEmptyWindow(t *testing.T) {
 	e := setup(t)
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(e.calls(t)); n != 0 {
@@ -353,7 +353,7 @@ func TestRetroSelection(t *testing.T) {
 	t.Run("3 or fewer messages", func(t *testing.T) {
 		e := setup(t)
 		e.archive(t, short, oldMtime)
-		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 			t.Fatal(err)
 		}
 		if n := len(retroCalls(e.calls(t))); n != 0 {
@@ -369,7 +369,7 @@ func TestRetroSelection(t *testing.T) {
 		e := setup(t)
 		e.archive(t, long, now0.Add(-time.Hour))
 		e.archive(t, short, oldMtime)
-		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 			t.Fatal(err)
 		}
 		if n := len(retroCalls(e.calls(t))); n != 0 {
@@ -391,7 +391,7 @@ func TestRetroSelection(t *testing.T) {
 		if err := os.WriteFile(retro, []byte("old retro\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 			t.Fatal(err)
 		}
 		if n := len(retroCalls(e.calls(t))); n != 0 {
@@ -410,7 +410,7 @@ func TestRetroSelection(t *testing.T) {
 		if err := os.WriteFile(stale, []byte("old retro\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := Run(e.cfg, Options{Since: since0}); err != nil {
+		if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 			t.Fatal(err)
 		}
 		rc := retroCalls(e.calls(t))
@@ -448,7 +448,7 @@ func TestObserveRun(t *testing.T) {
 	const longID = "9d95da1d-11b0-4c87-b033-467c9c50e349"
 	session := Model{Name: "haiku", Effort: "low"}
 	synth := Model{Name: "sonnet", Effort: "high"}
-	opts := Options{Since: since0, Session: session, Synth: synth}
+	opts := Options{NoWorkflow: true, Since: since0, Session: session, Synth: synth}
 
 	e := setup(t)
 	p := e.archive(t, long, oldMtime)
@@ -605,7 +605,7 @@ func TestGoldenBundle(t *testing.T) {
 	e := setup(t)
 	longPath := e.seedGolden(t)
 	t.Setenv("FAKE_STDOUT", "Suggestion. Evidence: g-1, g-2, f-3 (inference), s-claude-9d95da1d-11b0-4c87-b033-467c9c50e349.")
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	dir := runDir(e.cfg, now0)
@@ -700,7 +700,7 @@ func TestFailedSubrunPartial(t *testing.T) {
 	e := setup(t)
 	e.seedGolden(t)
 	t.Setenv("FAKE_FAIL", "/bundle/other")
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Errorf("Run returned %v for a partial run, want nil", err)
 	}
 	dir := runDir(e.cfg, now0)
@@ -736,7 +736,7 @@ func TestEmptyUnassignedSkipped(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	dir := runDir(e.cfg, now0)
@@ -767,7 +767,7 @@ func TestCitationCheck(t *testing.T) {
 	e := setup(t)
 	e.seedGolden(t)
 	t.Setenv("FAKE_STDOUT", "Evidence: g-1, f-2, g-999, s-claude-nope, debug-3.")
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	report := read(t, filepath.Join(runDir(e.cfg, now0), "report.md"))
@@ -789,7 +789,7 @@ func TestTimelineBesideReport(t *testing.T) {
 	e.seedGolden(t)
 	cited := []string{"g-1", "g-2", "f-3", "s-claude-9d95da1d-11b0-4c87-b033-467c9c50e349"}
 	t.Setenv("FAKE_STDOUT", "Suggestion. Evidence: g-1, g-2, f-3 (inference), "+cited[3]+".")
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(runDir(e.cfg, now0), "timeline.html")
@@ -823,7 +823,7 @@ func TestTimelineFailureDoesNotFailTheRun(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(e.cfg.DataDir, "timelines"), nil, 0o600); err != nil { // a file where the directory goes
 		t.Fatal(err)
 	}
-	if err := Run(e.cfg, Options{Since: since0}); err != nil {
+	if err := Run(e.cfg, Options{NoWorkflow: true, Since: since0}); err != nil {
 		t.Fatalf("a timeline error must not fail the run: %v", err)
 	}
 	if rec := readRun(t, e.cfg, now0); rec.Status != StatusOK || len(rec.Errors) != 0 {
