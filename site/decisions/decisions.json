@@ -130,5 +130,21 @@
     },
     "updates": [],
     "source": "20261214T022622Z#10"
+  },
+  {
+    "id": "ship-skill-for-branch-to-pr",
+    "title": "One ship skill from branch check to CI watch",
+    "problem": "About 15 branches in one project repeated the same git sequence by hand: switch from origin/main, add named files, commit, push -u, open a PR. Twice, work landed on an already-merged branch. Once, a commit was pushed to the wrong feature branch. Recovery took force-with-lease, soft resets and branch -f.",
+    "where": "It affected every feature branch I shipped in a web app, and one wrong-branch push in another project.",
+    "decision": "I added a ship skill that checks the branch, stages named files, commits, pushes, opens the PR and watches CI. Each project documents its own deploy path after merge.",
+    "accepted": "2026-12-21T09:49:26-03:00",
+    "metric": {
+      "kind": "skill",
+      "skill": "ship",
+      "turns": "git push -u|git push --set-upstream|gh pr create|gh pr checks",
+      "unit": "matching tasks used the skill"
+    },
+    "updates": [],
+    "source": "20261221T033459Z#2"
   }
 ]

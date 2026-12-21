@@ -38,5 +38,10 @@
     "id": "subagent-models",
     "hash": "738f0bc85287c4672b0f30fc1270f50252050e0f161e2224f4f3a906ceade533",
     "at": "2026-12-14T22:00:15.687492184-03:00"
+  },
+  {
+    "id": "ship-skill-for-branch-to-pr",
+    "hash": "4292cc2c9df41f7b6ebb857d673d4542890287fa2d319ac1f241fa47184cd22d",
+    "at": "2026-12-21T09:49:26.619432509-03:00"
   }
 ]
