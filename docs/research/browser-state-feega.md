@@ -3,7 +3,7 @@
 - **Author:** erlonL, with Codex
 - **Date:** 2026-12-07
 - **Status:** Research for the Workflow Tracker design; Firefox, semantic state, native messaging, a bridge-to-collector Unix domain socket, and automatic local development-app discovery selected by the author.
-- **Related draft:** [Workflow Tracker](../../design_draft.md)
+- **Related design:** [MVP design](../../specs/002-workflow-tracker-mvp.md)
 
 ## Research Question
 

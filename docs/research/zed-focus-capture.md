@@ -120,7 +120,7 @@ These are source-level inactivity observations, not classifications of reading, 
 
 The author selected option 1: observe inactivity at document/window and supported lifecycle events, plus source-connection reconciliation. No periodic sampling, idle watch, user-active watch, or inactivity notification threshold is selected. The watch documentation above records researched capabilities, not an implementation requirement. An inactivity measurement does not terminate the raw document interval. Exact clocks, measurement timestamps, source availability, and lock/suspend behavior remain implementation contracts to define.
 
-The author approved the consolidated Active-Document and Inactivity Observations section in the design draft. This records the selected behavior; source capability validation remains pending.
+The author approved the consolidated Active-Document and Inactivity Observations section in the design draft of that time. This records the selected behavior; source capability validation remains pending.
 
 ## File capture: high-level activity selected
 
@@ -178,4 +178,4 @@ The native client's event-listener API can scope notifications to a particular a
 
 Both routes consume the AT-SPI interfaces provided by applications. Linux-app coverage still depends on the toolkit/application exposing sufficient data; Ubuntu documents this requirement for non-GTK toolkits. Neither client route can manufacture missing Zed document identity. Native libatspi reduces the amount of accessibility-client behavior the project owns; direct Go avoids that native binding dependency. Their actual operational reliability and total maintenance effort must be assessed on the target build, not claimed as measured facts here. [Ubuntu accessibility stack](https://ubuntu.com/desktop/docs/en/latest/explanation/accessibility-stack/).
 
-See the [design draft](../../design_draft.md) and [cross-editor research](./editor-activity.md).
+See the [MVP design](../../specs/002-workflow-tracker-mvp.md) and [cross-editor research](./editor-activity.md).

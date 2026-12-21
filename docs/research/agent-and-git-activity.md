@@ -8,9 +8,9 @@
 
 Extend the proposed collector with independent adapters for Claude Code, Codex, and Git. Correlate each observation with its working directory, repository, and worktree to explain which projects are active.
 
-The author selected lifecycle hooks for timely agent observations plus read-only stored-history reconciliation. Exact reader implementations, supported clients, versions, and import boundaries remain unresolved. The author subsequently selected Git Trace2, composed repository hooks, and repository/worktree reconciliation together for local Git capture in the [main design](../../design_draft.md).
+The author selected lifecycle hooks for timely agent observations plus read-only stored-history reconciliation. Exact reader implementations, supported clients, versions, and import boundaries remain unresolved. The author subsequently selected Git Trace2, composed repository hooks, and repository/worktree reconciliation together for local Git capture in the [MVP design](../../specs/002-workflow-tracker-mvp.md).
 
-This uses the EGM document structure only; no EGM workflow was invoked. The accepted desktop-capture decision is in [D001](../../specs/001-gnome-activity-capture.md).
+The accepted desktop-capture decision is in [D001](../../specs/001-gnome-activity-capture.md).
 
 ## The Problem
 
@@ -316,4 +316,3 @@ No collector code, hook installation, network push, or tool-configuration change
 
 ---
 
-*Structured using the EGM design-document template; EGM workflow not invoked.*

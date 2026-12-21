@@ -9,7 +9,7 @@
 
 Workflow Tracker will observe desktop application activity on GNOME/Ubuntu and produce a structured timeline, such as “opened Zed,” “focused Zed,” and “closed Zed.”
 
-This is a supporting decision document; the active EGM design draft is [`../design_draft.md`](../design_draft.md).
+This is a supporting decision document. The design that implements it, in narrower form, is [spec 002](002-workflow-tracker-mvp.md).
 
 ## The Problem
 
@@ -154,7 +154,7 @@ This revision records decisions D001 and D002 and references; application implem
 ### Target Files to Create/Modify
 
 1. `specs/001-gnome-activity-capture.md` — record D001/D002, proposed semantics, open questions, and references.
-2. `design_draft.md` — record the shared Unix socket for GNOME observations and health.
+2. `specs/002-workflow-tracker-mvp.md` — record the shared Unix socket for GNOME observations and health.
 3. `docs/research/agent-and-git-activity.md` — record the follow-up investigation separately from accepted decisions.
 4. `README.md` — link the design and research.
 
@@ -163,7 +163,3 @@ This revision records decisions D001 and D002 and references; application implem
 - Check local document links and ensure only D001 and D002 are marked accepted.
 - Before implementation, verify GNOME signals against the selected Ubuntu/Shell versions.
 - A later capture prototype must exercise multiple windows, focus loss, extension disable/re-enable, startup with existing windows, collector restart, socket disconnect/reconnect, gap emission, and health refresh.
-
----
-
-*Supporting the EGM design draft; not itself an EGM document.*

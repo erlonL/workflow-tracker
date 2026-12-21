@@ -1,8 +1,8 @@
 # 002 Workflow Tracker MVP
 
 - **Author:** erlonL
-- **Status:** Approved design, simplified on 2026-12-08 after a second review run ([intermediate zoom-out report](../intermediate_zoom_out_report.md)). Implemented in phases 1-5 (2026-12-09). Checks V1-V4 are recorded in [docs/research/mvp-verification.md](../docs/research/mvp-verification.md).
-- **Input:** The author's scope reduction of 2026-12-08: "track my development workflow, log it, then later have an agent be insightful on how I can improve, having the context of my projects." Earlier versions: [broad draft](../docs/archive/design_draft_broad_mvp.md), [pre-review](../docs/archive/002-workflow-tracker-mvp-pre-review.md), [pre-simplification](../docs/archive/002-workflow-tracker-mvp-pre-cut.md). First review run: [docs/archive/review-run1/](../docs/archive/review-run1/).
+- **Status:** Approved design, simplified on 2026-12-08. Implemented in phases 1-5 (2026-12-09). Checks V1-V4 are recorded in [docs/research/mvp-verification.md](../docs/research/mvp-verification.md). Design history: [docs/history.md](../docs/history.md).
+- **Input:** The author's scope reduction of 2026-12-08: "track my development workflow, log it, then later have an agent be insightful on how I can improve, having the context of my projects."
 
 ## Overview
 

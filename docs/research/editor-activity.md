@@ -49,4 +49,4 @@ An external AT-SPI observer is selected for investigation in stock Zed. Window-t
 
 For each supported build, exercise document switches, two visible documents, terminal/sidebar focus, preview tabs, saves/autosave, lock/idle/suspend, and adapter interruption. Check that recorded paths resolve within the permitted project boundary before retaining file identity/activity metadata. Full file bodies and revision histories are not captured by the file observer; semantic summaries use other retained workflow evidence. For agent sessions, test prompt/response capture through each actual launch route and deduplicate native history against live events. Keep source timestamps, import provenance, and unavailable coverage visible.
 
-See the [design draft](../../design_draft.md), [agent/Git research](./agent-and-git-activity.md), and [Firefox research](./browser-state-feega.md).
+See the [MVP design](../../specs/002-workflow-tracker-mvp.md), [agent/Git research](./agent-and-git-activity.md), and [Firefox research](./browser-state-feega.md).

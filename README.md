@@ -74,10 +74,9 @@ make install
 
 ## Documents
 
-- [MVP design](specs/002-workflow-tracker-mvp.md)
-- [GNOME activity capture design](specs/001-gnome-activity-capture.md)
+- Specs: [001 GNOME activity capture](specs/001-gnome-activity-capture.md), [002 MVP](specs/002-workflow-tracker-mvp.md), [003 decision lifecycle](specs/003-decision-workflow-temporal.md), [004 timeline](specs/004-timeline.md), [005 workflow analysis](specs/005-workflow-analysis.md)
 - [Agent and Git activity research](docs/research/agent-and-git-activity.md)
 - [MVP verification results](docs/research/mvp-verification.md)
-- [Review reports](docs/reviews/)
+- [Design history](docs/history.md)
 - [Digest and observe evaluation](docs/evaluation/digest-observe.md)
 - [Animation site source](site/) (`npm run dev` to preview, `npm run record` to regenerate the README loop)

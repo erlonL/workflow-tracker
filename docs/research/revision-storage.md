@@ -8,4 +8,4 @@ The active design therefore does not retain a full file-body revision archive, w
 
 File capture retains permitted paths, change types, and summaries linked to evidence. Project-level accounts use captured instructions, agent responses, commit descriptions, CI results, milestones, and other in-scope evidence, with claims and inferences distinguished from confirmed outcomes. The separate browser YAML and prompt/response sources remain in scope.
 
-See the [active design](../../design_draft.md) and [Zed/file activity research](./zed-focus-capture.md).
+See the [MVP design](../../specs/002-workflow-tracker-mvp.md) and [Zed/file activity research](./zed-focus-capture.md).

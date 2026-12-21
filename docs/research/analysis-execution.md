@@ -3,7 +3,7 @@
 - **Author:** erlonL, with Codex
 - **Date:** 2026-12-07
 - **Status:** Installed coding-agent CLIs, daily plus on-demand analysis, and Markdown result review selected by the author; read-only MCP history queries selected; agent-discovered workflow groups selected; initial runtime configuration and detailed contracts pending
-- **Related draft:** [Workflow Tracker](../../design_draft.md)
+- **Related design:** [MVP design](../../specs/002-workflow-tracker-mvp.md)
 
 ## Execution Decision
 
