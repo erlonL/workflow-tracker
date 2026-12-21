@@ -635,7 +635,8 @@ func TestGoldenBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(e.retroPath(t, longPath)), sess.ID), ".md")
-	got := strings.NewReplacer(e.cfg.DataDir, "$DATA", e.root, "$ROOT", key+".md", "-$KEY.md").Replace(sb.String())
+	// Git 2.43 prints a UTC commit time as +00:00 and newer versions print Z; compare with Z.
+	got := strings.NewReplacer(e.cfg.DataDir, "$DATA", e.root, "$ROOT", key+".md", "-$KEY.md", "+00:00", "Z").Replace(sb.String())
 	golden := filepath.Join("testdata", "bundle.golden")
 	if *update {
 		if err := os.MkdirAll("testdata", 0o755); err != nil {
