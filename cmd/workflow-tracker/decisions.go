@@ -21,6 +21,7 @@ const decisionsUsage = `usage:
   workflow-tracker decisions close ID [--reason TEXT]
   workflow-tracker decisions list
   workflow-tracker decisions verify [--dir DIR]
+  workflow-tracker decisions hash [--dir DIR]                the hash decisions.pt.json holds in "of"
   workflow-tracker decisions backfill                        needs a terminal
   workflow-tracker decisions approve-existing ID             needs a terminal
 
@@ -70,7 +71,7 @@ func runLifecycle(sub string, args []string) error {
 			pos, args = append(pos, args[0]), args[1:]
 		}
 	}
-	want := map[string]int{"show": 1, "approve": 1, "reject": 1, "note": 2, "close": 1, "list": 0, "verify": 0, "backfill": 0, "approve-existing": 1}
+	want := map[string]int{"show": 1, "approve": 1, "reject": 1, "note": 2, "close": 1, "list": 0, "verify": 0, "hash": 0, "backfill": 0, "approve-existing": 1}
 	if n, ok := want[sub]; !ok || len(pos) != n {
 		fs.Usage()
 		os.Exit(2)
@@ -124,6 +125,17 @@ func runLifecycle(sub string, args []string) error {
 			return err
 		}
 		fmt.Println("every decision has an approval for its current text")
+		if missing, _ := decisions.VerifyTranslations(*dir); len(missing) > 0 {
+			fmt.Println("no Portuguese text yet (shown in English):", strings.Join(missing, ", "))
+		}
+	case "hash":
+		hs, err := decisions.Hashes(*dir)
+		if err != nil {
+			return err
+		}
+		for _, h := range hs {
+			fmt.Printf("%-48s %s\n", h.ID, h.Of)
+		}
 	case "approve-existing":
 		if err := decisions.ApproveExisting(cfg, *dir, pos[0], confirm, now); err != nil {
 			return err

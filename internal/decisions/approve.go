@@ -407,7 +407,7 @@ func ApproveExisting(cfg config.Config, dir, id string, confirm Confirm, now tim
 }
 
 // Verify fails if an entry of decisions.json has no approval for its current
-// text. It reads only the published files, so CI can run it.
+// text, or a translation in decisions.pt.json is out of date. It reads only the published files, so CI can run it.
 func Verify(dir string) error {
 	b, err := os.ReadFile(filepath.Join(dir, "decisions.json"))
 	if err != nil {
@@ -430,5 +430,6 @@ func Verify(dir string) error {
 	if len(bad) > 0 {
 		return fmt.Errorf("no approval for the current text of: %s", strings.Join(bad, ", "))
 	}
-	return nil
+	_, err = VerifyTranslations(dir)
+	return err
 }
