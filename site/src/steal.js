@@ -1,35 +1,34 @@
 // Prompts a visitor pastes into their own coding agent. They are built from the
 // published decisions, so a new decision needs no change here. The decision text
-// is first person, so the prompt labels it as the author's.
+// is first person, so the prompt labels it as the author's. The wording of the
+// prompt follows the page language.
+import { dict } from './i18n/index.js';
 
+const S = dict.steal;
 const date = (iso) => iso.slice(0, 10);
-
-const READ = '1. Read my project instruction file (CLAUDE.md or AGENTS.md) and my skills folder, if any. Note how I work today.';
-const CHANGE = 'the smallest change that gives the same effect: an edit to the instruction file, and/or a skill (a SKILL.md with a name and a description) when the idea is a repeatable procedure. Show the exact text and the file path';
-const WAIT = '4. Wait for my yes before you edit or create any file.';
 
 function body(d) {
   const lines = [
-    `Title: ${d.title}`,
-    `Problem the author had: ${d.problem}`,
-    `What the author decided: ${d.decision}`,
+    `${S.title}: ${d.title}`,
+    `${S.problem}: ${d.problem}`,
+    `${S.decision}: ${d.decision}`,
   ];
-  d.updates.forEach((u) => lines.push(`Later update (${date(u.date)}): ${u.text}`));
+  d.updates.forEach((u) => lines.push(`${S.update(date(u.date))}: ${u.text}`));
   return lines.join('\n');
 }
 
 // promptFor builds the prompt for one decision. base is the page URL without the hash.
 export function promptFor(d, base) {
   return [
-    'A developer published a change to how they work with coding agents. Help me adopt the idea in my own project.',
+    S.intro,
     '',
-    `Source: ${base}#${d.id}`,
+    `${S.source}: ${base}#${d.id}`,
     body(d),
     '',
-    'Do this, in order:',
-    READ,
-    '2. Decide whether the idea applies to my project. If it does not, say why and stop.',
-    `3. Propose ${CHANGE}.`,
-    WAIT,
+    S.steps,
+    S.read,
+    S.apply,
+    S.propose(S.change),
+    S.wait,
   ].join('\n');
 }

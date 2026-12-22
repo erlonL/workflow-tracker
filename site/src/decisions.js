@@ -1,7 +1,29 @@
 import './styles.css';
-import decisions from '../decisions/decisions.json';
+import published from '../decisions/decisions.json';
+import translations from '../decisions/decisions.pt.json';
 import metrics from '../decisions/metrics.json';
+import { dict, lang } from './i18n/index.js';
 import { promptFor } from './steal.js';
+
+const D = dict.decisions;
+
+// The Portuguese page shows decisions.pt.json over the English entry, by id. A
+// decision with no translation yet, or a field it leaves out, stays English.
+// `decisions verify` fails the deploy when a translation is out of date.
+function localized(d) {
+  const t = lang === 'pt-BR' && translations.find((x) => x.id === d.id);
+  if (!t) return d;
+  return {
+    ...d,
+    title: t.title ?? d.title,
+    problem: t.problem ?? d.problem,
+    where: t.where ?? d.where,
+    decision: t.decision ?? d.decision,
+    updates: d.updates.map((u, i) => ({ ...u, text: t.updates?.[i]?.text ?? u.text })),
+    metric: { ...d.metric, ...t.metric },
+  };
+}
+const decisions = published.map(localized);
 
 const add = (parent, tag, text, cls) => {
   const n = document.createElement(tag);
@@ -10,28 +32,28 @@ const add = (parent, tag, text, cls) => {
   parent.appendChild(n);
   return n;
 };
-const num = (n) => n.toLocaleString('en');
+const num = (n) => n.toLocaleString(dict.locale);
 // Dates are calendar days, already in the author's time zone.
 const date = (iso, year) => new Date(`${iso.slice(0, 10)}T00:00:00Z`)
-  .toLocaleDateString('en', { month: 'short', day: 'numeric', year: year ? 'numeric' : undefined, timeZone: 'UTC' });
-const of = (c) => `${num(c.followed)} of ${num(c.total)}`;
+  .toLocaleDateString(dict.locale, { month: 'short', day: 'numeric', year: year ? 'numeric' : undefined, timeZone: 'UTC' });
+const of = (c) => D.of(num(c.followed), num(c.total));
 
 function status({ followed, total }) {
-  if (!total) return ['No data yet', 'none'];
+  if (!total) return [D.statusNone, 'none'];
   const p = followed / total;
-  if (p >= 0.9) return ['Followed', 'good'];
-  return p >= 0.5 ? ['Partly followed', 'none'] : ['Not followed yet', 'bad'];
+  if (p >= 0.9) return [D.statusGood, 'good'];
+  return p >= 0.5 ? [D.statusPartly, 'none'] : [D.statusBad, 'bad'];
 }
 
 // tokens returns a headline and a line of detail.
 function tokens(d, m) {
-  const use = m.skill ? `Skill used ${num(m.skill.uses)} times, ${num(m.skill.tokens)} tokens. ` : '';
-  if (d.metric.noTokens) return [d.metric.tokensHead || 'No effect', use + d.metric.noTokens];
+  const use = m.skill ? D.skillUsed(num(m.skill.uses), num(m.skill.tokens)) : '';
+  if (d.metric.noTokens) return [d.metric.tokensHead || D.noEffect, use + d.metric.noTokens];
   const t = m.tokens;
-  if (!t || t.before === null || t.after === null) return ['Not enough data', use];
+  if (!t || t.before === null || t.after === null) return [D.notEnough, use];
   const change = Math.round((1 - t.after / t.before) * 100);
-  const head = change > 0 ? `${change}% fewer` : change < 0 ? `${-change}% more` : 'No change';
-  return [head, `${use}${num(t.before)} → ${num(t.after)} per task, from ${t.nBefore} and ${t.nAfter} tasks. Not proof of cause.`];
+  const head = change > 0 ? D.fewer(change) : change < 0 ? D.more(-change) : D.noChange;
+  return [head, use + D.tokensDetail(num(t.before), num(t.after), t.nBefore, t.nAfter)];
 }
 
 const $ = (sel) => document.querySelector(sel);
@@ -40,7 +62,7 @@ const day = (d) => d.accepted.slice(0, 10);
 const label = (d) => {
   const m = metrics.decisions[d.id];
   if (!m) return null;
-  return d.metric.kind === 'none' ? ['Not measured', 'none'] : status(m.after);
+  return d.metric.kind === 'none' ? [D.notMeasured, 'none'] : status(m.after);
 };
 const haystack = (d) => [d.title, d.problem, d.where, d.decision, ...d.updates.map((u) => u.text)].join(' ').toLowerCase();
 
@@ -77,7 +99,7 @@ function stealButton(btn, status, text) {
       await navigator.clipboard.writeText(text());
       btn.replaceChildren(icon(CHECK));
       btn.classList.add('done');
-      status.textContent = 'Copied';
+      status.textContent = D.copied;
       setTimeout(() => {
         btn.replaceChildren(icon(COPY));
         btn.classList.remove('done');
@@ -89,7 +111,7 @@ function stealButton(btn, status, text) {
         box = document.createElement('textarea');
         box.readOnly = true;
         box.className = 'steal-box';
-        box.setAttribute('aria-label', 'Prompt to copy');
+        box.setAttribute('aria-label', D.promptBox);
         btn.parentElement.appendChild(box);
       }
       box.value = text();
@@ -127,7 +149,7 @@ function renderList() {
       meta(a, d);
     });
   });
-  $('#count').textContent = `${hits.length} ${hits.length === 1 ? 'decision' : 'decisions'}`;
+  $('#count').textContent = D.count(hits.length);
   $('#empty').hidden = hits.length > 0;
   const url = new URL(location.href);
   term ? url.searchParams.set('q', q.value.trim()) : url.searchParams.delete('q');
@@ -141,15 +163,15 @@ function renderEntry(d) {
   const e = $('#entry');
   e.replaceChildren();
   const crumb = add(e, 'p', '', 'crumb');
-  const back = add(crumb, 'a', 'Decisions', 'text');
+  const back = add(crumb, 'a', D.list, 'text');
   back.href = `./${location.search}`;
   crumb.append(` / ${day(d)}`);
   const head = add(e, 'div', '', 'entry-head');
   add(head, 'h1', d.title);
   const btn = add(head, 'button', '', 'copy');
   btn.type = 'button';
-  btn.title = 'Copy a prompt for your coding agent. It proposes the change and waits for your yes.';
-  btn.setAttribute('aria-label', 'Copy a prompt for your coding agent');
+  btn.title = D.copyTitle;
+  btn.setAttribute('aria-label', D.copyAria);
   const status = add(head, 'span', '', 'sr-only');
   status.setAttribute('aria-live', 'polite');
   stealButton(btn, status, () => promptFor(d, base()));
@@ -165,55 +187,56 @@ function renderEntry(d) {
     add(n, 'h2', heading);
     return n;
   };
-  add(section(body, 'Problem'), 'p', d.problem);
-  add(section(body, 'Decision'), 'p', d.decision);
-  add(section(body, 'Where'), 'p', d.where);
+  add(section(body, D.problem), 'p', d.problem);
+  add(section(body, D.decision), 'p', d.decision);
+  add(section(body, D.where), 'p', d.where);
 
   if (m) {
     const stats = add(body, 'div', '', 'stats');
-    const f = section(stats, 'Followed');
-    add(f, 'p', m.after.total ? of(m.after) : d.metric.kind === 'none' ? 'Not measured' : 'No data yet', 'big');
+    const f = section(stats, D.followed);
+    add(f, 'p', m.after.total ? of(m.after) : d.metric.kind === 'none' ? D.notMeasured : D.statusNone, 'big');
     const unit = m.after.total ? `${d.metric.unit}.` : '';
-    const before = m.before.total ? `Before: ${of(m.before)}.` : '';
-    const from = d.effective ? `Counted from ${date(d.effective, true)}, when it took effect.` : '';
+    const before = m.before.total ? D.before(of(m.before)) : '';
+    const from = d.effective ? D.from(date(d.effective, true)) : '';
     add(f, 'p', [unit, before, from, d.metric.note].filter(Boolean).join(' '));
     if (m.days.length) {
       const days = add(f, 'div', '', 'days');
       m.days.slice(-7).forEach((x) => add(days, 'span', `${date(x.date)}: ${num(x.followed)}/${num(x.total)}`));
     }
     const [big, detail] = tokens(d, m);
-    const t = section(stats, 'Tokens');
+    const t = section(stats, D.tokens);
     add(t, 'p', big, 'big');
     if (detail) add(t, 'p', detail);
   }
 
   if (d.updates.length) {
-    const u = section(body, 'Updates');
+    const u = section(body, D.updates);
     d.updates.forEach((x) => add(u, 'p', `${date(x.date)}: ${x.text}`));
   }
 
   const related = sorted.filter((x) => x.id !== d.id && (day(x) === day(d) || x.metric.kind === d.metric.kind)).slice(0, 5);
   if (related.length) {
     const r = add(e, 'section', '', 'related');
-    add(r, 'h2', 'Related');
+    add(r, 'h2', D.related);
     const ul = add(r, 'ul');
     related.forEach((x) => {
       const a = add(add(ul, 'li'), 'a', x.title, 'text');
       a.href = `${location.search}#${x.id}`;
     });
   }
-  const bk = add(e, 'a', 'Back to decisions', 'text back');
+  const bk = add(e, 'a', D.back, 'text back');
   bk.href = `./${location.search}`;
 }
 
 // ---------- routing: #id shows one decision, no hash shows the list ----------
 function route() {
   const d = decisions.find((x) => x.id === location.hash.slice(1));
+  $('#lang').href = `${$('#lang').getAttribute('href').split(/[?#]/)[0]}${location.search}${location.hash}`;
   $('#index').hidden = !!d;
   $('#entry').hidden = !d;
   $('.lead').hidden = !!d;
   $('h1').hidden = !!d;
-  document.title = d ? `${d.title} — Workflow Tracker` : 'Decisions — Workflow Tracker';
+  document.title = d ? D.entryTitle(d.title) : D.title;
   if (d) renderEntry(d);
   else renderList();
   window.scrollTo(0, 0);
@@ -223,5 +246,4 @@ q.addEventListener('input', renderList);
 $('#reset').addEventListener('click', (ev) => { ev.preventDefault(); q.value = ''; renderList(); q.focus(); });
 window.addEventListener('hashchange', route);
 route();
-$('#foot').textContent =
-  `Measured ${date(metrics.measured, true)}. "Before" covers up to 30 days before each decision, where data exists.`;
+$('#foot').textContent = D.foot(date(metrics.measured, true));

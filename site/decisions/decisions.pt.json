@@ -1,0 +1,159 @@
+[
+  {
+    "id": "commit-rules",
+    "of": "5582a277a1ce5558651b025945f5e1c958aa36f9150a15ac7bbc4c6be37df410",
+    "title": "Commits sem coautor de IA e com um único formato",
+    "problem": "O Claude Code adiciona por padrão um trailer Co-Authored-By nos commits, e nenhuma regra checava o formato da mensagem. Nos 30 dias anteriores, 67 de 77 commits não tinham um tipo do Conventional Commits e 12 traziam o trailer. Pedir no chat só valia para aquela sessão.",
+    "where": "Todo repositório onde um agente faz commit por mim.",
+    "decision": "Um hook global do Git remove a linha de coautor e rejeita qualquer mensagem sem um tipo padrão (feat, fix, docs e assim por diante) ou com a primeira linha acima de 72 caracteres.",
+    "updates": [
+      {
+        "date": "2026-12-11",
+        "text": "A regra agora também está nas instruções globais do agente, então ele escreve a mensagem certa já na primeira vez."
+      }
+    ],
+    "metric": {
+      "unit": "commits"
+    }
+  },
+  {
+    "id": "orca-hooks",
+    "of": "6b88166ac04fa9db650ea8346e1c6f05b5c37a46a3abb25bcd1b354a8ad1a2ae",
+    "title": "Remover hooks de uma ferramenta que não uso mais",
+    "problem": "O Orca, um gerenciador de agentes que eu tinha parado de usar, deixou hooks de status em 11 eventos do Claude Code. Eles rodavam antes e depois de cada chamada de ferramenta, e cada execução salvava no transcript da sessão uma cópia do próprio script de shell de 3 KB. Foram 3.395 registros e 12,5 MB, 12% de todos os dados de transcript, sem nenhuma informação sobre o meu trabalho.",
+    "where": "Toda sessão de agente, em todos os projetos.",
+    "decision": "Apagar os hooks das configurações do agente.",
+    "updates": [],
+    "metric": {
+      "unit": "horas de sessões de agente sem eles",
+      "noTokens": "A saída dos hooks nunca era enviada ao modelo."
+    }
+  },
+  {
+    "id": "git-noise",
+    "of": "ab56a741909a1d422d0d5f4b126cefc5afa06bb8dca0348ac312530efdd2b1e0",
+    "title": "Não registrar comandos do Git que só leem",
+    "problem": "O tracker registra todo comando do Git pelos eventos Trace2 do Git. Editores e agentes consultam o tempo todo com diff, status, config, remote e rev-parse, até 2.025 comandos registrados em uma hora. Dos 7.362 registrados, 98% só liam o estado, o que escondia os commits, pushes e merges.",
+    "where": "O log de atividade do próprio tracker.",
+    "decision": "Descartar os comandos do Git que só leem antes que cheguem ao banco de dados.",
+    "updates": [
+      {
+        "date": "2026-12-11",
+        "text": "A medição mostrou que a correção foi escrita mas nunca instalada, então o ruído continuou. Agora está instalada e estendida para log, show e blame."
+      }
+    ],
+    "metric": {
+      "unit": "comandos do Git registrados passaram pelo filtro",
+      "noTokens": "O log já é filtrado antes de o modelo o ler.",
+      "tokensHead": "Não medido"
+    }
+  },
+  {
+    "id": "subagent-models",
+    "of": "738f0bc85287c4672b0f30fc1270f50252050e0f161e2224f4f3a906ceade533",
+    "title": "Modelo barato para tarefas simples, modelo mais forte para as difíceis",
+    "problem": "Um subagente roda no modelo da sessão principal, a menos que se defina outro. Uma única revisão de design inicia 10 deles a partir de uma sessão Opus, então tarefas estreitas de ler e conferir corriam o risco de rodar no modelo mais caro.",
+    "where": "Tarefas grandes divididas entre vários agentes auxiliares.",
+    "decision": "Edições pequenas e claras vão para o modelo mais barato. Trabalho complexo e julgamento vão para um mais forte. O modelo é nomeado em toda chamada.",
+    "updates": [
+      {
+        "date": "2026-12-08",
+        "text": "Dividir as tarefas também por dificuldade, depois que um plano deu a um único subagente Sonnet 11 correções, fáceis e difíceis misturadas."
+      }
+    ],
+    "metric": {
+      "unit": "chamadas de auxiliares nomearam um modelo",
+      "note": "Isso não mostra se o modelo servia para a tarefa."
+    }
+  },
+  {
+    "id": "verify-before-done",
+    "of": "9cf370d5dd74fee2b8e919885243d27286b6a3559c28be939e74f295bed1a34b",
+    "title": "Rodar e informar a verificação antes de dizer que funciona",
+    "problem": "Em quatro sessões, o agente deu uma mudança como pronta antes de rodar qualquer verificação. Uma mudança de CSS foi entregue sem checagem visual. A edição de um perfil de shell foi declarada funcionando, e tive de colar a saída com erro de novo. Em outra sessão precisei perguntar como o trabalho tinha sido testado.",
+    "where": "Afetou trabalho de UI em um app web e a edição de um perfil de shell em uma sessão de CLI.",
+    "decision": "Um hook adiciona regras de verificação a uma metade aleatória das sessões. O agente informa primeiro a sua verificação e roda apenas verificações somente leitura. Ele pergunta antes de qualquer verificação que altere código-fonte, faça deploy, faça push ou toque em dados externos.",
+    "updates": [],
+    "metric": {
+      "note": "A verificação varia conforme a tarefa e não aparece como um único padrão de comando, então um script não consegue dizer se a regra foi seguida."
+    }
+  },
+  {
+    "id": "settled-decisions-in-instructions-file",
+    "of": "930787fd1e11d4ccae16f3ad70a3ba1b7f2791686d01673ec2549420bc7fb416",
+    "title": "Escrever no arquivo de instruções as decisões de design já assentadas",
+    "problem": "Um agente propôs um design em que o servidor chamava o celular diretamente. Corrigi por motivos de segurança. O prompt de passagem seguinte voltou a cobrir um transporte por WebSocket que eu já tinha decidido, então pedi uma reescrita mais curta. As decisões existiam só em um documento de pesquisa.",
+    "where": "Um projeto com um relay entre celular e servidor, em duas sessões consecutivas.",
+    "decision": "Registro as decisões assentadas em uma seção curta do arquivo de instruções do projeto. Elas valem até eu dizer o contrário. Ainda posso pedir trabalho fora delas sem resistência.",
+    "updates": [],
+    "metric": {
+      "note": "A decisão é o conteúdo de um arquivo de instruções, que os comandos Bash não mostram."
+    }
+  },
+  {
+    "id": "site-copy-figures-and-fixes",
+    "of": "0c0337a015b6337d08e4bcbef6e07de2419eff796fee80282b7d0a1029d208df",
+    "title": "O texto do site traz um número e a correção, não uma ação",
+    "problem": "Pedi a um agente um rascunho do texto de uma página web. Em duas sessões no mesmo dia, corrigi o texto. Os textos de problema eram genéricos, sem nenhum número dos registros. As frases de fechamento davam uma ação ou um convite em vez da correção e do seu resultado. Cada correção custou uma reescrita depois do primeiro rascunho.",
+    "where": "Afetou o texto da página de decisões de um app web, em duas sessões no mesmo dia.",
+    "decision": "Uma regra de texto agora vai nas instruções do projeto. Cada texto de problema traz um número dos registros. Cada frase de fechamento traz a correção e o seu resultado medido, não uma ação nem um convite. O texto da frase de fechamento é definido no plano.",
+    "updates": [],
+    "metric": {
+      "note": "A regra trata da redação do texto do site, que nenhum comando Bash mostra."
+    }
+  },
+  {
+    "id": "visual-checks-without-source-edits",
+    "of": "41909b9a85acd569f4b970b9b2b984c61caa286334170be03b74f2eae0221e30",
+    "title": "Checar visualmente sem editar o código do app",
+    "problem": "Para obter screenshots, deixei um agente alterar o código de um app web. Em uma sessão ele trocou o app por uma exportação estática e moveu dados de estudo para o localStorage. Em outra, copiou uma página de lado, inseriu uma faixa de prévia e depois a restaurou. Em um caso à parte, uma segunda substituição de texto por script removeu em silêncio declarações que a primeira tinha adicionado.",
+    "where": "Trabalho de screenshot e gravação em um app web, mais edições de arquivo feitas por script.",
+    "decision": "As checagens visuais usam um teste do Playwright ou uma página descartável, nunca uma edição no código do app. Se o único caminho exigir mudar o app, o agente pergunta antes. Depois que um script reescreve um arquivo, rode grep no resultado antes de seguir.",
+    "updates": [],
+    "metric": {
+      "note": "Se uma checagem alterou o código do app, ou se o resultado passou por grep, não dá para saber só pelos padrões de comando.",
+      "noTokens": "A decisão trata de segurança de edição e não muda quantos tokens uma tarefa usa."
+    }
+  },
+  {
+    "id": "ship-skill-for-branch-to-pr",
+    "of": "5ae6b082d4222652b8e4fecec7de6736bda5f1f0a524eea8bb40d909cf62f90d",
+    "title": "Uma skill de ship, da checagem da branch ao acompanhamento do CI",
+    "problem": "Cerca de 15 branches em um projeto repetiam à mão a mesma sequência de git: trocar a partir de origin/main, adicionar arquivos nomeados, commit, push -u, abrir um PR. Duas vezes, o trabalho caiu em uma branch já mergeada. Uma vez, um commit foi para a branch de feature errada. A recuperação exigiu force-with-lease, soft resets e branch -f.",
+    "where": "Afetou toda branch de feature que entreguei em um app web, e um push na branch errada em outro projeto.",
+    "decision": "Adicionei uma skill de ship que checa a branch, adiciona arquivos nomeados, faz o commit, o push, abre o PR e acompanha o CI. Cada projeto documenta o próprio caminho de deploy depois do merge.",
+    "updates": [
+      {
+        "date": "2026-12-21",
+        "text": "Cada projeto agora tem uma seção Shipping e uma nota de deploy. Dois projetos não tinham nenhuma checagem antes do merge, então ganharam uma. O previsao-onibus ganhou um script para o deploy manual do Worker, e a nota do cinemETL registra que o merge faz o deploy do Worker."
+      }
+    ],
+    "metric": {
+      "unit": "tarefas equivalentes usaram a skill"
+    }
+  },
+  {
+    "id": "screenshot-after-ui-edits",
+    "of": "cd4ac4e5babe96f15dc82e4166fc0bf8ebeca3003d2267604c6bf7e0344fa4d2",
+    "title": "Tirar screenshot de toda edição de UI antes de chamar de pronta",
+    "problem": "Em oito retros de um mesmo app web, o agente deu edições de UI como prontas depois de apenas uma checagem de tipos. Nunca olhou a página renderizada. Erros de layout e visuais podiam passar sem ser vistos, e eu mesmo tinha de achá-los no navegador.",
+    "where": "Em oito sessões em um app web, o trabalho de UI foi dado como concluído sem ter sido visto.",
+    "decision": "Depois de qualquer edição de UI, o agente captura a página com a skill ui-shot e descreve os screenshots, ou avisa antes que não consegue. Mudanças de layout exigem antes um mock em texto e o meu OK. Ajustes pequenos ganham uma nota de uma linha.",
+    "updates": [],
+    "metric": {
+      "unit": "tarefas equivalentes usaram a skill"
+    }
+  },
+  {
+    "id": "define-repositories-seen",
+    "of": "4434cfa6eff23a27f60b5da43005a3d4e5286c25bb8aaa458d1af555a590a80b",
+    "title": "Dizer de onde vem “repositories seen”",
+    "problem": "Pedi a um agente a lista de “repositories seen” sem dizer onde esses dados ficam. O agente teve de adivinhar uma fonte. O termo significa os diretórios de projeto nos transcripts do Claude. Tive de explicar de novo, e o agente procurou a lista em todo lugar.",
+    "where": "Afetou uma sessão em um projeto de ferramentas de desenvolvimento em que pedi essa lista.",
+    "decision": "Adiciono uma linha de glossário ao arquivo de instruções do projeto. “Repositories seen” significa os diretórios de projeto nos transcripts do Claude. Uma cópia é mantida além da exclusão de 30 dias, e a cópia ao vivo fica na pasta de projetos do Claude.",
+    "updates": [],
+    "metric": {
+      "note": "Se eu deixo de repetir um termo é um julgamento sobre a conversa, e nenhum comando mostra isso."
+    }
+  }
+]

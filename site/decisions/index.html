@@ -3,28 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Decisions — Workflow Tracker</title>
-  <meta name="description" content="Changes I made to how I work with coding agents, why, and whether they stuck." />
+  <title>Workflow Tracker</title>
+  <meta name="robots" content="noindex" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2301A1E1'/%3E%3C/svg%3E" />
+  <script>
+    // Portuguese if it is the first of the visitor's languages that we have, English otherwise.
+    var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    var ours = langs.filter(function (l) { return /^(pt|en)\b/i.test(l); })[0] || '';
+    location.replace('../' + (/^pt/i.test(ours) ? 'br/' : 'en/') + 'decisions/' + location.search + location.hash);
+  </script>
 </head>
-<body class="decisions">
-  <header class="nav">
-    <a class="brand" href="../"><span class="marble"></span>Workflow Tracker</a>
-  </header>
-  <main class="register">
-    <h1>Decisions</h1>
-    <p class="lead">Changes I made to how I work with coding agents, why, and whether they stuck.</p>
-    <div id="index">
-      <div class="filters">
-        <input id="q" type="search" placeholder="Search..." aria-label="Search decisions" autocomplete="off" />
-        <span class="count" id="count" aria-live="polite"></span>
-      </div>
-      <div id="list"></div>
-      <p class="empty" id="empty" hidden>No decisions match this search. <a class="text" id="reset" href="./">Reset</a></p>
-    </div>
-    <article class="entry" id="entry" hidden></article>
-    <p class="foot" id="foot"></p>
-  </main>
-  <script type="module" src="/src/decisions.js"></script>
+<body>
+  <p><a href="../en/decisions/">English</a> · <a href="../br/decisions/">Português</a></p>
 </body>
 </html>

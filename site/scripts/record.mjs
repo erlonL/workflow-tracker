@@ -1,5 +1,6 @@
 // Records a scripted scroll through the site and encodes assets/readme/timeline.{mp4,gif}.
 // Usage: CHROME_PATH=/path/to/chrome node scripts/record.mjs   (CHROME_PATH optional)
+// Records the English page, which the README shows.
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { execFileSync } from 'node:child_process';
@@ -20,11 +21,11 @@ const ctx = await browser.newContext({
   recordVideo: { dir: tmp, size: { width: 1280, height: 720 } },
 });
 const page = await ctx.newPage();
-await page.goto('http://localhost:5198/');
+await page.goto('http://localhost:5198/en/');
 await page.waitForTimeout(1200);
 
 // Ease through each stop and hold so the viewer can read it.
-const stops = [0, 2.0, 4.0, 6.2, 8.0, 11.2, 13.0, 14.2, 16.3];
+const stops = [0, 2.0, 4.0, 6.2, 8.0, 9.6, 10.8, 11.4];
 for (const [i, s] of stops.entries()) {
   await page.evaluate(([from, to]) => new Promise((done) => {
     const max = document.getElementById('scroller').offsetHeight - innerHeight;

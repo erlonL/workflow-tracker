@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Decisões — Workflow Tracker</title>
+  <meta name="description" content="Mudanças que fiz em como trabalho com agentes de código, por quê, e se elas pegaram." />
+  <link rel="alternate" hreflang="en" href="https://erlonl.github.io/workflow-tracker/en/decisions/" />
+  <link rel="alternate" hreflang="pt-BR" href="https://erlonl.github.io/workflow-tracker/br/decisions/" />
+  <link rel="alternate" hreflang="x-default" href="https://erlonl.github.io/workflow-tracker/" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2301A1E1'/%3E%3C/svg%3E" />
+</head>
+<body class="decisions">
+  <header class="nav">
+    <a class="brand" href="../"><span class="marble"></span>Workflow Tracker</a>
+    <nav>
+      <a class="link keep" id="lang" href="../../en/decisions/" hreflang="en" lang="en" title="English">EN</a>
+    </nav>
+  </header>
+  <main class="register">
+    <h1>Decisões</h1>
+    <p class="lead">Mudanças que fiz em como trabalho com agentes de código, por quê, e se elas pegaram.</p>
+    <div id="index">
+      <div class="filters">
+        <input id="q" type="search" placeholder="Buscar..." aria-label="Buscar decisões" autocomplete="off" />
+        <span class="count" id="count" aria-live="polite"></span>
+      </div>
+      <div id="list"></div>
+      <p class="empty" id="empty" hidden>Nenhuma decisão corresponde a esta busca. <a class="text" id="reset" href="./">Limpar</a></p>
+    </div>
+    <article class="entry" id="entry" hidden></article>
+    <p class="foot" id="foot"></p>
+  </main>
+  <script type="module" src="/src/decisions.js"></script>
+</body>
+</html>

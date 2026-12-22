@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Workflow Tracker — your week, turned into suggestions that fit</title>
+  <meta name="description" content="Every Sunday, Workflow Tracker turns your week of coding-agent sessions into suggestions: skills, optimizations, workflow changes and new angles. Adopt the ones that fit. Runs locally on Linux." />
+  <link rel="alternate" hreflang="en" href="https://erlonl.github.io/workflow-tracker/en/" />
+  <link rel="alternate" hreflang="pt-BR" href="https://erlonl.github.io/workflow-tracker/br/" />
+  <link rel="alternate" hreflang="x-default" href="https://erlonl.github.io/workflow-tracker/" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2301A1E1'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="#top"><span class="marble"></span>Workflow Tracker</a>
+    <nav>
+      <a class="link keep" href="decisions/">Decisions</a>
+      <a class="link keep" href="../br/" hreflang="pt-BR" lang="pt-BR" title="Português">PT</a>
+      <a class="link" href="https://github.com/erlonL/workflow-tracker">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="#cta">Get started</a>
+    </nav>
+  </header>
+
+  <main id="scroller" class="scroller">
+    <section class="stage" id="stage">
+      <svg id="art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <div class="captions" id="captions"></div>
+      <div class="progress" id="progress"><i></i></div>
+    </section>
+  </main>
+
+  <section class="cta" id="cta">
+    <h2>Adopt the ones that fit: ≈&nbsp;31&nbsp;hours back in 12&nbsp;weeks.</h2>
+    <p>Runs on your Linux machine. App names only, secrets scrubbed, nothing leaves your computer except what you send to your own agent.</p>
+    <pre><code>git clone https://github.com/erlonL/workflow-tracker
+cd workflow-tracker &amp;&amp; make install</code></pre>
+    <div class="actions center">
+      <a class="btn btn-primary" href="https://github.com/erlonL/workflow-tracker">Read the README</a>
+    </div>
+    <p class="foot">All data shown on this page is mocked.</p>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
