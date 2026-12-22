@@ -10,6 +10,7 @@
 ## Published decisions
 
 - `site/decisions/decisions.json` and `approvals.json` are public. Change them through `workflow-tracker decisions` commands.
+- `site/decisions/decisions.pt.json` holds the Portuguese texts, by decision id. Each entry's `of` is the hash of the English entry it translates (`workflow-tracker decisions hash`). `decisions verify` fails when one is out of date, so after any change to a published decision, update its pt entry and `of` before pushing.
 - To accept a report suggestion ("accept 7") or record a change to a published decision, use the `accept-decision` skill.
 
 ## Shipping
