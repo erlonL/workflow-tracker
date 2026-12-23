@@ -1,6 +1,7 @@
 package decisions
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,11 +16,11 @@ const (
 	publishSubject = "chore(decisions): refresh metrics"
 )
 
-// Publish commits dir/metrics.json and pushes it to origin/main. It commits no
-// other file. It does nothing, and says why on out, unless the branch is main,
-// is not behind origin/main and has no unpushed commit other than its own, so
-// the author's unfinished work is never pushed. A push that failed is tried
-// again on the next call.
+// Publish commits dir/metrics.json, with the README.md table made from it, and
+// pushes them to origin/main. It commits no other file. It does nothing, and
+// says why on out, unless the branch is main, is not behind origin/main and has
+// no unpushed commit other than its own, so the author's unfinished work is
+// never pushed. A push that failed is tried again on the next call.
 func Publish(dir string, out io.Writer) error {
 	skip := func(why string) error {
 		fmt.Fprintln(out, "metrics not published:", why)
@@ -55,13 +56,22 @@ func Publish(dir string, out io.Writer) error {
 			return skip("commit " + hash + " is not pushed yet")
 		}
 	}
-	changed, err := git(dir, "status", "--porcelain", "--", "metrics.json")
+	paths := []string{"metrics.json"}
+	readme, err := publishReadme(dir)
+	switch {
+	case err != nil: // the metrics are published without the table
+		fmt.Fprintln(out, "README.md not updated:", err)
+	case readme != "":
+		paths = append(paths, readme)
+	}
+	changed, err := git(dir, append([]string{"status", "--porcelain", "--"}, paths...)...)
 	if err != nil {
 		return err
 	}
 	switch {
 	case changed != "":
-		if _, err := git(dir, "commit", "--quiet", "-m", publishSubject, "-m", publishTrailer+": auto", "--", "metrics.json"); err != nil {
+		commit := []string{"commit", "--quiet", "-m", publishSubject, "-m", publishTrailer + ": auto", "--"}
+		if _, err := git(dir, append(commit, paths...)...); err != nil {
 			return err
 		}
 	case len(unpushed) == 0:
@@ -72,6 +82,27 @@ func Publish(dir string, out io.Writer) error {
 	}
 	fmt.Fprintln(out, "metrics published to origin/main")
 	return nil
+}
+
+// publishReadme rewrites the README table and returns the file to commit, or ""
+// when there is no table. It leaves alone a README that differs from HEAD
+// outside the table, so the author's edits are never committed.
+func publishReadme(dir string) (string, error) {
+	path, text, err := readReadme(dir)
+	if err != nil || path == "" {
+		return "", err
+	}
+	head, err := git(dir, "show", "HEAD:README.md")
+	if err != nil {
+		return "", err
+	}
+	if outsideBlock(head) != outsideBlock(text) {
+		return "", errors.New("it has uncommitted changes outside the table")
+	}
+	if err := Readme(dir); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // git runs a git command in dir and returns its trimmed standard output.

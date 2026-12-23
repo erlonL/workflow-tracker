@@ -24,14 +24,22 @@ const usage = `usage:
   workflow-tracker analyze [--since DATE] [--until DATE] [--model M] [--effort E]
                            [--synth-model M] [--synth-effort E] [--parallel N] [--all] [--no-workflow]
   workflow-tracker timeline [--since DATE] [--until DATE] [--gap DURATION] [--out FILE]
-  workflow-tracker decisions [--dir DIR]
-  workflow-tracker decisions show|approve|reject|note|close|list|verify|backfill|approve-existing ...
+  workflow-tracker decisions [--dir DIR] [--publish]
+  workflow-tracker decisions show|approve|reject|note|remeasure|close|list|verify|hash|readme|backfill|approve-existing ...
   workflow-tracker accept N [--report ID] [--dir DIR] [--model M] [--note TEXT] [--force]
   workflow-tracker status
   workflow-tracker install
   workflow-tracker uninstall
 
 DATE is YYYY-MM-DD (local midnight) or RFC3339.`
+
+// flagUsage prints the synopsis and then the flags of fs.
+func flagUsage(fs *flag.FlagSet, synopsis string) func() {
+	return func() {
+		fmt.Fprintf(os.Stderr, "%s\n\nflags of %s:\n", synopsis, fs.Name())
+		fs.PrintDefaults()
+	}
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -64,7 +72,7 @@ func main() {
 
 func runAnalyze(args []string) error {
 	fs := flag.NewFlagSet("analyze", flag.ExitOnError)
-	fs.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
+	fs.Usage = flagUsage(fs, usage)
 	since := fs.String("since", "", "window start, YYYY-MM-DD or RFC3339")
 	until := fs.String("until", "", "window end, YYYY-MM-DD or RFC3339 (default now)")
 	model := fs.String("model", "", "model for per-session retros (claude --model value)")
@@ -112,7 +120,7 @@ func gitConfig(key string) string {
 // the author approves the draft with "decisions approve".
 func runAccept(n string, args []string) error {
 	fs := flag.NewFlagSet("accept", flag.ExitOnError)
-	fs.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
+	fs.Usage = flagUsage(fs, usage)
 	report := fs.String("report", "", "report ID (default the newest)")
 	dir := fs.String("dir", "", "directory of decisions.json")
 	model := fs.String("model", "sonnet", "model that writes the entry (claude --model value)")

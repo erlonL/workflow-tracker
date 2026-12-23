@@ -17,7 +17,7 @@ import (
 // runTimeline writes the clustered timeline HTML for a window (spec 004).
 func runTimeline(args []string) error {
 	fs := flag.NewFlagSet("timeline", flag.ExitOnError)
-	fs.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
+	fs.Usage = flagUsage(fs, usage)
 	since := fs.String("since", "", "window start, YYYY-MM-DD or RFC3339 (default 7 days before until)")
 	until := fs.String("until", "", "window end, YYYY-MM-DD or RFC3339 (default now)")
 	gap := fs.Duration("gap", timeline.DefaultGap, "longest gap inside one block")

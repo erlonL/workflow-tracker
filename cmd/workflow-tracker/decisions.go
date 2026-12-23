@@ -17,6 +17,8 @@ import (
 const decisionsUsage = `usage:
   workflow-tracker decisions [--dir DIR] [--publish]         measure the decisions;
                                                              --publish pushes metrics.json
+                                                             and the README table
+  workflow-tracker decisions readme [--dir DIR]              rewrite the README table
   workflow-tracker decisions show SOURCE
   workflow-tracker decisions approve SOURCE [--hash H]       needs a terminal
   workflow-tracker decisions reject SOURCE [--reason TEXT]
@@ -38,9 +40,9 @@ func runDecisions(args []string) error {
 		return runLifecycle(args[0], args[1:])
 	}
 	fs := flag.NewFlagSet("decisions", flag.ExitOnError)
-	fs.Usage = func() { fmt.Fprintln(os.Stderr, decisionsUsage) }
+	fs.Usage = flagUsage(fs, decisionsUsage)
 	dir := fs.String("dir", "", "directory of decisions.json; metrics.json is written there")
-	publish := fs.Bool("publish", false, "commit and push metrics.json")
+	publish := fs.Bool("publish", false, "commit and push metrics.json and the README table")
 	fs.Parse(args)
 	if fs.NArg() > 0 {
 		fs.Usage()
@@ -67,7 +69,7 @@ func runDecisions(args []string) error {
 
 func runLifecycle(sub string, args []string) error {
 	fs := flag.NewFlagSet("decisions "+sub, flag.ExitOnError)
-	fs.Usage = func() { fmt.Fprintln(os.Stderr, decisionsUsage) }
+	fs.Usage = flagUsage(fs, decisionsUsage)
 	dir := fs.String("dir", "", "directory of decisions.json")
 	hash := fs.String("hash", "", "approve: the hash the staged draft must have")
 	reason := fs.String("reason", "", "reject, close: why")
@@ -80,7 +82,7 @@ func runLifecycle(sub string, args []string) error {
 			pos, args = append(pos, args[0]), args[1:]
 		}
 	}
-	want := map[string]int{"show": 1, "approve": 1, "reject": 1, "note": 2, "remeasure": 1, "close": 1, "list": 0, "verify": 0, "hash": 0, "backfill": 0, "approve-existing": 1}
+	want := map[string]int{"show": 1, "approve": 1, "reject": 1, "note": 2, "remeasure": 1, "close": 1, "list": 0, "verify": 0, "hash": 0, "readme": 0, "backfill": 0, "approve-existing": 1}
 	if n, ok := want[sub]; !ok || len(pos) != n {
 		fs.Usage()
 		os.Exit(2)
@@ -149,6 +151,8 @@ func runLifecycle(sub string, args []string) error {
 		if missing, _ := decisions.VerifyTranslations(*dir); len(missing) > 0 {
 			fmt.Println("no Portuguese text yet (shown in English):", strings.Join(missing, ", "))
 		}
+	case "readme":
+		return decisions.Readme(*dir)
 	case "hash":
 		hs, err := decisions.Hashes(*dir)
 		if err != nil {
