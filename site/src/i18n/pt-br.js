@@ -1,68 +1,10 @@
 // Strings em português do Brasil. Mesmo formato de en.js; mantenha os dois em dia.
+// O texto da página inicial fica em pt-BR.json, onde o feega consegue editar.
+import messages from './pt-BR.json';
+
 export default {
   locale: 'pt-BR',
-  landing: {
-    bar: { activities: 'Atividades', clock: 'dom 9:00' },
-    // A evidência da semana, desenhada na área de trabalho: o git log e o chat. O segundo item marca as linhas a destacar.
-    log: {
-      title: 'git log · api',
-      lines: [
-        ['feat: add /users/merge', 0], ['  routes · handlers · schemas · tests', 1],
-        ['feat: add /invoices/export', 0], ['  routes · handlers · schemas · tests · docs', 0],
-        ['feat: add /orders/refund', 0], ['  routes · handlers · schemas · tests', 1],
-        ['… 11 endpoints, 6 sem docs/api.md', 0],
-      ],
-    },
-    chat: {
-      title: 'Claude Code', you: 'Você', claude: 'Claude',
-      ask1: 'Crie /orders/refund. Contexto primeiro, erros Problem, teste e docs.', ask1W: 540,
-      say1: 'Pronto! Criei a rota, o handler, o schema e o teste.',
-      step1a: '● Editou routes.py, handlers.py, schemas.py · 4 arquivos', step1b: '● Rodou pytest · 12 passaram',
-      ask2: 'Você pulou o docs/api.md de novo. Mesmas regras das últimas 10.', ask2W: 520,
-      say2: 'Desculpe! Atualizo o docs/api.md agora.',
-      step2a: '● Editou docs/api.md', step2b: '● Rodou git commit · feat: add /orders/refund',
-      reply: 'Responder ao Claude…',
-    },
-    popup: { title: 'Sua semana está pronta', sub: '6 sugestões · dom 9:00', review: 'Revisar' },
-    kinds: { skill: 'SKILL', optimization: 'OTIMIZAÇÃO', workflow: 'FLUXO', angle: 'NOVO OLHAR' },
-    digest: {
-      title: 'Sua semana · dom 9:00', count: '6 sugestões', fit: 'Sob medida',
-      source: 'De 23 sessões em 4 repositórios',
-      rows: [
-        ['skill', 'Crie a skill /endpoint para novos endpoints', '11 prompts'],
-        ['workflow', 'Diga que funciona só depois da checagem', '4 sessões'],
-        ['optimization', 'Guarde decisões fechadas no CLAUDE.md', '3 repropostas'],
-        ['angle', 'Trabalho pronto ficou 2 dias sem commit', '2 dias'],
-        ['skill', 'Escreva as notas de versão a partir dos commits', '6 prompts'],
-        ['optimization', 'Pare de vigiar uma execução longa com sleep', '7 min vigiando'],
-      ],
-    },
-    detail: {
-      fit: 'Sob medida', accept: 'Aceitar', accepted: 'Rascunho',
-      title: 'Uma skill /endpoint para novos endpoints',
-      showedLabel: 'O que a semana mostrou', showed: 'Você pediu um endpoint novo 11 vezes. 6 commits deixaram o docs/api.md de fora.',
-      sources: ['Git · 11 commits, mesmos 4 caminhos', 'Claude · mesmo prompt, 11 vezes', 'Foco · docs aberto antes de 8'],
-      changeLabel: 'Mudança sugerida · .claude/skills/endpoint/SKILL.md',
-      fixHead: '  ---', fixLine1: '+ name: endpoint', fixLine2: '+ description: rota, handler, schema, teste e entrada em docs/api.md',
-      helpedLabel: 'Como saber se ajudou', helped: 'Menos prompts de endpoint, e docs/api.md em todo commit de endpoint.',
-    },
-    after: {
-      label: 'Semana seguinte', line: '/endpoint usada em 9 de 11 pedidos.',
-      tiles: [
-        ['SEGUIDA', '9 de 11', 'pedidos usaram /endpoint'],
-        ['O PROBLEMA', '0 de 11', 'commits sem docs/api.md (eram 6)'],
-      ],
-      note: 'Contado a partir do Git e das suas transcrições, não estimado.',
-    },
-    caps: [
-      { hero: 1, h: 'Todo domingo, sua semana volta em forma de sugestões.', p: 'Um pequeno ponto na sua barra superior lê sua semana de Git, foco de janelas e sessões com o agente de código, e aponta o que se repete.' },
-      { h: 'Um popup verde, uma vez por semana.', p: 'Domingo, 9:00. Seis sugestões, prontas quando você estiver.' },
-      { h: 'Skills, correções, mudanças de fluxo, novos olhares.', p: 'Cada sugestão cita as sessões por trás dela.' },
-      { h: 'Um padrão, três fontes.', p: 'Git: 11 endpoints, os mesmos quatro caminhos. Claude Code: o mesmo prompt, 11 vezes. Foco: a documentação aberta antes de 8.' },
-      { h: 'Você decide. Ele só prepara um rascunho.', p: 'Aceitar deixa um rascunho. Você o aprova no terminal; nada é aplicado por você.' },
-      { h: 'Depois ele conta se funcionou.', p: 'Semana seguinte: /endpoint usada em 9 de 11 pedidos; docs/api.md ausente em 0 (eram 6 de 11).' },
-    ],
-  },
+  landing: messages.landing,
   decisions: {
     title: 'Decisões — Workflow Tracker',
     entryTitle: (t) => `${t} — Workflow Tracker`,
