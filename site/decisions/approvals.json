@@ -58,5 +58,35 @@
     "id": "define-repositories-seen",
     "hash": "4434cfa6eff23a27f60b5da43005a3d4e5286c25bb8aaa458d1af555a590a80b",
     "at": "2026-12-21T10:49:41.458041751-03:00"
+  },
+  {
+    "id": "commit-rules",
+    "hash": "9e7ba411f423d34ec75e8fd784ad46c2267fcaf6fe29acf860e175046e60ac7e",
+    "at": "2026-12-23T09:25:23.953984576-03:00"
+  },
+  {
+    "id": "subagent-models",
+    "hash": "e73fa246832d4721955b70ea1c8257468963d3b9b5318a90893617d11e7cc61c",
+    "at": "2026-12-23T09:25:23.953984576-03:00"
+  },
+  {
+    "id": "verify-before-done",
+    "hash": "6e3a8fcdb4f2ebc816db2b10f1e5809d8f8864629b586e9da6db73a100beffff",
+    "at": "2026-12-23T09:25:23.953984576-03:00"
+  },
+  {
+    "id": "visual-checks-without-source-edits",
+    "hash": "3aa29d0eb8cb7fce9c6c07cef318f40053ec75a2f23198b1d80e8840a6e56d44",
+    "at": "2026-12-23T09:25:23.953984576-03:00"
+  },
+  {
+    "id": "ship-skill-for-branch-to-pr",
+    "hash": "d2855deb20c991cf01bd69410cc93d15bac5d1947552e7b40d32a47014011585",
+    "at": "2026-12-23T09:25:23.953984576-03:00"
+  },
+  {
+    "id": "screenshot-after-ui-edits",
+    "hash": "d7281acef0da1a6c445431eda518025643410f3910d901e33188a68b235a6d65",
+    "at": "2026-12-23T09:25:23.953984576-03:00"
   }
 ]

@@ -76,11 +76,12 @@
           "total": 1
         }
       ],
-      "tokens": {
-        "before": 27419,
-        "after": 27670,
-        "nBefore": 11,
-        "nAfter": 74
+      "gain": {
+        "kind": "retries",
+        "n": {
+          "commits": 115,
+          "rejected": 11
+        }
       }
     },
     "define-repositories-seen": {
@@ -100,8 +101,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 700,
-        "total": 700
+        "followed": 704,
+        "total": 704
       },
       "days": [
         {
@@ -153,6 +154,11 @@
           "date": "2026-12-22",
           "followed": 32,
           "total": 32
+        },
+        {
+          "date": "2026-12-23",
+          "followed": 4,
+          "total": 4
         }
       ]
     },
@@ -162,8 +168,8 @@
         "total": 49
       },
       "after": {
-        "followed": 232,
-        "total": 232
+        "followed": 234,
+        "total": 234
       },
       "days": [
         {
@@ -228,37 +234,42 @@
         },
         {
           "date": "2026-12-23",
-          "followed": 1,
-          "total": 1
+          "followed": 3,
+          "total": 3
         }
       ]
     },
     "screenshot-after-ui-edits": {
       "before": {
-        "followed": 0,
-        "total": 51
+        "followed": 7,
+        "total": 47
       },
       "after": {
-        "followed": 20,
-        "total": 25
+        "followed": 6,
+        "total": 6
       },
       "days": [
         {
           "date": "2026-12-21",
-          "followed": 6,
-          "total": 8
+          "followed": 1,
+          "total": 1
         },
         {
           "date": "2026-12-22",
-          "followed": 14,
-          "total": 17
+          "followed": 5,
+          "total": 5
         }
       ],
-      "tokens": {
-        "before": 55254,
-        "after": 48127,
-        "nBefore": 51,
-        "nAfter": 25
+      "gain": {
+        "kind": "capture",
+        "n": {
+          "failAfter": 3,
+          "failBefore": 15,
+          "nAfter": 33,
+          "nBefore": 32,
+          "secAfter": 18,
+          "secBefore": 48
+        }
       },
       "skill": {
         "uses": 20,
@@ -279,24 +290,30 @@
     "ship-skill-for-branch-to-pr": {
       "before": {
         "followed": 0,
-        "total": 29
+        "total": 19
       },
       "after": {
         "followed": 1,
-        "total": 5
+        "total": 3
       },
       "days": [
         {
           "date": "2026-12-21",
           "followed": 1,
-          "total": 5
+          "total": 3
         }
       ],
-      "tokens": {
-        "before": 15299,
-        "after": 24803,
-        "nBefore": 29,
-        "nAfter": 5
+      "gain": {
+        "kind": "shipping",
+        "n": {
+          "callsAfter": 9,
+          "callsBefore": 5,
+          "failAfter": 1,
+          "failBefore": 5,
+          "nAfter": 3,
+          "nBefore": 19
+        },
+        "verdict": "few"
       },
       "skill": {
         "uses": 1,
@@ -350,28 +367,73 @@
           "total": 9
         }
       ],
-      "tokens": {
-        "before": null,
-        "after": null,
-        "nBefore": 0,
-        "nAfter": 122
+      "gain": {
+        "kind": "models",
+        "n": {
+          "cheaper": 6142312,
+          "costlier": 0,
+          "helpersBefore": 0,
+          "sessionsBefore": 2,
+          "total": 11329449
+        }
       }
     },
     "verify-before-done": {
       "before": {
-        "followed": 0,
-        "total": 0
+        "followed": 27,
+        "total": 48
       },
       "after": {
-        "followed": 0,
-        "total": 0
+        "followed": 39,
+        "total": 53
       },
-      "days": [],
-      "tokens": {
-        "before": 14164,
-        "after": 28417,
-        "nBefore": 81,
-        "nAfter": 149
+      "days": [
+        {
+          "date": "2026-12-14",
+          "followed": 4,
+          "total": 5
+        },
+        {
+          "date": "2026-12-15",
+          "followed": 2,
+          "total": 5
+        },
+        {
+          "date": "2026-12-17",
+          "followed": 6,
+          "total": 7
+        },
+        {
+          "date": "2026-12-18",
+          "followed": 8,
+          "total": 8
+        },
+        {
+          "date": "2026-12-19",
+          "followed": 7,
+          "total": 11
+        },
+        {
+          "date": "2026-12-21",
+          "followed": 7,
+          "total": 9
+        },
+        {
+          "date": "2026-12-22",
+          "followed": 5,
+          "total": 8
+        }
+      ],
+      "gain": {
+        "kind": "tokens",
+        "n": {
+          "nWith": 240,
+          "nWithout": 196,
+          "with": 15710,
+          "without": 14400
+        },
+        "verdict": "chance",
+        "followedChance": true
       }
     },
     "visual-checks-without-source-edits": {

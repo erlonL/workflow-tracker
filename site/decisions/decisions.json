@@ -2,19 +2,23 @@
   {
     "id": "commit-rules",
     "title": "Commits carry no AI co-author and follow one format",
-    "accepted": "2026-12-10T07:27:58-03:00",
     "problem": "Claude Code adds a Co-Authored-By trailer to commits by default, and no rule checked the message format. In the 30 days before, 67 of 77 commits had no Conventional Commits type and 12 carried the trailer. Asking in chat only lasted for that session.",
     "where": "Every repository where an agent commits for me.",
     "decision": "A global Git hook removes the co-author line and rejects any message without a standard type (feat, fix, docs and so on) or with a first line over 72 characters.",
+    "accepted": "2026-12-10T07:27:58-03:00",
     "metric": {
       "kind": "commits",
-      "unit": "commits",
-      "turns": "\\bgit\\b.*\\bcommit\\b"
+      "gain": "retries",
+      "unit": "commits"
     },
     "updates": [
       {
         "date": "2026-12-11",
         "text": "The rule is now also in the agent's global instructions, so it writes the message correctly the first time."
+      },
+      {
+        "date": "2026-12-23",
+        "text": "A whole task's tokens could not show the effect of a Git hook. The card now counts the commits the hook rejected."
       }
     ],
     "source": "20261211T004821Z#1"
@@ -57,12 +61,13 @@
   {
     "id": "subagent-models",
     "title": "Cheap model for simple tasks, stronger model for hard ones",
-    "accepted": "2026-12-08T15:40:36-03:00",
     "problem": "A subagent runs on the main session's model unless one is set. A single design review starts 10 of them from an Opus session, so narrow read-and-check jobs risked running on the most expensive model.",
     "where": "Large tasks shared among several helper agents.",
     "decision": "Small, clear edits go to the cheapest model. Complex work and judgement go to a stronger one. The model is named on every call.",
+    "accepted": "2026-12-08T15:40:36-03:00",
     "metric": {
       "kind": "subagents",
+      "gain": "models",
       "unit": "helper calls named a model",
       "note": "This cannot tell whether the model suited the task."
     },
@@ -70,6 +75,10 @@
       {
         "date": "2026-12-08",
         "text": "Split tasks by difficulty too, after one plan gave a single Sonnet subagent 11 fixes, easy and hard mixed."
+      },
+      {
+        "date": "2026-12-23",
+        "text": "There was no token data from before the decision. The card now shows how many helper tokens ran on a cheaper model."
       }
     ]
   },
@@ -81,11 +90,18 @@
     "decision": "A hook adds verification rules to a random half of sessions. The agent states its check first and runs only read-only checks. It asks before any check that changes source, deploys, pushes, or touches outside data.",
     "accepted": "2026-12-14T21:48:38-03:00",
     "metric": {
-      "kind": "none",
-      "turns": "playwright|npm (run )?(build|test|lint)|npx (tsc|playwright)|screenshot",
-      "note": "The check varies by task and is not visible as one command pattern, so a script cannot tell whether it was followed."
+      "kind": "random-split",
+      "match": "playwright|screenshot|npm (run )?(build|test|lint)|npx (tsc|playwright)|\\bgo (test|vet|build)\\b|make [^;&|]*(test|lint|build)|pytest|cargo (test|build)|\\btsc\\b|eslint|\\bcurl ",
+      "arms": "verification",
+      "unit": "tasks with edits ran a check",
+      "note": "A test, build, lint, screenshot or request command counts as a check. Whether the agent stated it first is not measured."
     },
-    "updates": [],
+    "updates": [
+      {
+        "date": "2026-12-23",
+        "text": "The token figure compared tasks before and after a date, including sessions that never got the rules. The card now compares the two random groups."
+      }
+    ],
     "source": "20261214T022622Z#1"
   },
   {
@@ -126,7 +142,8 @@
     "metric": {
       "kind": "none",
       "note": "Whether a check changed app source, or whether the result was grepped, cannot be told from command patterns alone.",
-      "noTokens": "The decision is about edit safety and does not change how many tokens a task uses."
+      "noTokens": "The decision is about edit safety and does not change how many tokens a task uses.",
+      "tokensHead": "Not measured"
     },
     "updates": [],
     "source": "20261214T022622Z#10"
@@ -141,13 +158,18 @@
     "metric": {
       "kind": "skill",
       "skill": "ship",
-      "turns": "git push -u|git push --set-upstream|gh pr create|gh pr checks",
-      "unit": "matching tasks used the skill"
+      "turns": "(?m)(^|&&|;)\\s*gh pr create",
+      "gain": "shipping",
+      "unit": "pull-request tasks used the skill"
     },
     "updates": [
       {
         "date": "2026-12-21",
         "text": "Each project now has a Shipping section and a deploy note. Two projects had no check before merge, so they got one. previsao-onibus got a script for its manual Worker deploy, and cinemETL’s note records that merging deploys its Worker."
+      },
+      {
+        "date": "2026-12-23",
+        "text": "A line of documentation had counted as a pull-request task. The card now counts only tasks that open one, and compares their Git commands instead of tokens."
       }
     ],
     "source": "20261221T033459Z#2"
@@ -162,10 +184,18 @@
     "metric": {
       "kind": "skill",
       "skill": "ui-shot",
-      "turns": "playwright|chromium|screenshot",
-      "unit": "matching tasks used the skill"
+      "match": "playwright|chromium|screenshot|shots?\\.mjs",
+      "gain": "capture",
+      "files": "\\.(svelte|css|scss|html|tsx|jsx|vue)$",
+      "unit": "tasks that edited a page captured it afterwards",
+      "note": "A page edit is a change to a page or style file. Changes to copy or script files are not counted."
     },
-    "updates": [],
+    "updates": [
+      {
+        "date": "2026-12-23",
+        "text": "The count only saw tasks that already ran a screenshot command. It now starts from page edits, and the card times the capture instead of the whole task."
+      }
+    ],
     "source": "20261211T004821Z#4"
   },
   {

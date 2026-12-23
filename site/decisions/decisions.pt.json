@@ -1,7 +1,7 @@
 [
   {
     "id": "commit-rules",
-    "of": "5582a277a1ce5558651b025945f5e1c958aa36f9150a15ac7bbc4c6be37df410",
+    "of": "9e7ba411f423d34ec75e8fd784ad46c2267fcaf6fe29acf860e175046e60ac7e",
     "title": "Commits sem coautor de IA e com um único formato",
     "problem": "O Claude Code adiciona por padrão um trailer Co-Authored-By nos commits, e nenhuma regra checava o formato da mensagem. Nos 30 dias anteriores, 67 de 77 commits não tinham um tipo do Conventional Commits e 12 traziam o trailer. Pedir no chat só valia para aquela sessão.",
     "where": "Todo repositório onde um agente faz commit por mim.",
@@ -10,6 +10,10 @@
       {
         "date": "2026-12-11",
         "text": "A regra agora também está nas instruções globais do agente, então ele escreve a mensagem certa já na primeira vez."
+      },
+      {
+        "date": "2026-12-23",
+        "text": "Os tokens de uma tarefa inteira não conseguiam mostrar o efeito de um hook do Git. O card agora conta os commits que o hook recusou."
       }
     ],
     "metric": {
@@ -50,7 +54,7 @@
   },
   {
     "id": "subagent-models",
-    "of": "738f0bc85287c4672b0f30fc1270f50252050e0f161e2224f4f3a906ceade533",
+    "of": "e73fa246832d4721955b70ea1c8257468963d3b9b5318a90893617d11e7cc61c",
     "title": "Modelo barato para tarefas simples, modelo mais forte para as difíceis",
     "problem": "Um subagente roda no modelo da sessão principal, a menos que se defina outro. Uma única revisão de design inicia 10 deles a partir de uma sessão Opus, então tarefas estreitas de ler e conferir corriam o risco de rodar no modelo mais caro.",
     "where": "Tarefas grandes divididas entre vários agentes auxiliares.",
@@ -59,6 +63,10 @@
       {
         "date": "2026-12-08",
         "text": "Dividir as tarefas também por dificuldade, depois que um plano deu a um único subagente Sonnet 11 correções, fáceis e difíceis misturadas."
+      },
+      {
+        "date": "2026-12-23",
+        "text": "Não havia dados de tokens antes da decisão. O card agora mostra quantos tokens dos ajudantes rodaram em um modelo mais barato."
       }
     ],
     "metric": {
@@ -68,14 +76,20 @@
   },
   {
     "id": "verify-before-done",
-    "of": "9cf370d5dd74fee2b8e919885243d27286b6a3559c28be939e74f295bed1a34b",
+    "of": "6e3a8fcdb4f2ebc816db2b10f1e5809d8f8864629b586e9da6db73a100beffff",
     "title": "Rodar e informar a verificação antes de dizer que funciona",
     "problem": "Em quatro sessões, o agente deu uma mudança como pronta antes de rodar qualquer verificação. Uma mudança de CSS foi entregue sem checagem visual. A edição de um perfil de shell foi declarada funcionando, e tive de colar a saída com erro de novo. Em outra sessão precisei perguntar como o trabalho tinha sido testado.",
     "where": "Afetou trabalho de UI em um app web e a edição de um perfil de shell em uma sessão de CLI.",
     "decision": "Um hook adiciona regras de verificação a uma metade aleatória das sessões. O agente informa primeiro a sua verificação e roda apenas verificações somente leitura. Ele pergunta antes de qualquer verificação que altere código-fonte, faça deploy, faça push ou toque em dados externos.",
-    "updates": [],
+    "updates": [
+      {
+        "date": "2026-12-23",
+        "text": "O número de tokens comparava tarefas antes e depois de uma data, incluindo sessões que nunca receberam as regras. O card agora compara os dois grupos sorteados."
+      }
+    ],
     "metric": {
-      "note": "A verificação varia conforme a tarefa e não aparece como um único padrão de comando, então um script não consegue dizer se a regra foi seguida."
+      "note": "Um comando de teste, build, lint, captura de tela ou requisição conta como verificação. Se o agente a informou antes não é medido.",
+      "unit": "tarefas com edições rodaram uma verificação"
     }
   },
   {
@@ -104,7 +118,7 @@
   },
   {
     "id": "visual-checks-without-source-edits",
-    "of": "41909b9a85acd569f4b970b9b2b984c61caa286334170be03b74f2eae0221e30",
+    "of": "3aa29d0eb8cb7fce9c6c07cef318f40053ec75a2f23198b1d80e8840a6e56d44",
     "title": "Checar visualmente sem editar o código do app",
     "problem": "Para obter screenshots, deixei um agente alterar o código de um app web. Em uma sessão ele trocou o app por uma exportação estática e moveu dados de estudo para o localStorage. Em outra, copiou uma página de lado, inseriu uma faixa de prévia e depois a restaurou. Em um caso à parte, uma segunda substituição de texto por script removeu em silêncio declarações que a primeira tinha adicionado.",
     "where": "Trabalho de screenshot e gravação em um app web, mais edições de arquivo feitas por script.",
@@ -112,12 +126,13 @@
     "updates": [],
     "metric": {
       "note": "Se uma checagem alterou o código do app, ou se o resultado passou por grep, não dá para saber só pelos padrões de comando.",
-      "noTokens": "A decisão trata de segurança de edição e não muda quantos tokens uma tarefa usa."
+      "noTokens": "A decisão trata de segurança de edição e não muda quantos tokens uma tarefa usa.",
+      "tokensHead": "Não medida"
     }
   },
   {
     "id": "ship-skill-for-branch-to-pr",
-    "of": "5ae6b082d4222652b8e4fecec7de6736bda5f1f0a524eea8bb40d909cf62f90d",
+    "of": "d2855deb20c991cf01bd69410cc93d15bac5d1947552e7b40d32a47014011585",
     "title": "Uma skill de ship, da checagem da branch ao acompanhamento do CI",
     "problem": "Cerca de 15 branches em um projeto repetiam à mão a mesma sequência de git: trocar a partir de origin/main, adicionar arquivos nomeados, commit, push -u, abrir um PR. Duas vezes, o trabalho caiu em uma branch já mergeada. Uma vez, um commit foi para a branch de feature errada. A recuperação exigiu force-with-lease, soft resets e branch -f.",
     "where": "Afetou toda branch de feature que entreguei em um app web, e um push na branch errada em outro projeto.",
@@ -126,22 +141,32 @@
       {
         "date": "2026-12-21",
         "text": "Cada projeto agora tem uma seção Shipping e uma nota de deploy. Dois projetos não tinham nenhuma checagem antes do merge, então ganharam uma. O previsao-onibus ganhou um script para o deploy manual do Worker, e a nota do cinemETL registra que o merge faz o deploy do Worker."
+      },
+      {
+        "date": "2026-12-23",
+        "text": "Uma linha de documentação tinha contado como tarefa com pull request. O card agora conta só as tarefas que abrem um, e compara os comandos de Git delas em vez de tokens."
       }
     ],
     "metric": {
-      "unit": "tarefas equivalentes usaram a skill"
+      "unit": "tarefas com pull request usaram a skill"
     }
   },
   {
     "id": "screenshot-after-ui-edits",
-    "of": "cd4ac4e5babe96f15dc82e4166fc0bf8ebeca3003d2267604c6bf7e0344fa4d2",
+    "of": "d7281acef0da1a6c445431eda518025643410f3910d901e33188a68b235a6d65",
     "title": "Tirar screenshot de toda edição de UI antes de chamar de pronta",
     "problem": "Em oito retros de um mesmo app web, o agente deu edições de UI como prontas depois de apenas uma checagem de tipos. Nunca olhou a página renderizada. Erros de layout e visuais podiam passar sem ser vistos, e eu mesmo tinha de achá-los no navegador.",
     "where": "Em oito sessões em um app web, o trabalho de UI foi dado como concluído sem ter sido visto.",
     "decision": "Depois de qualquer edição de UI, o agente captura a página com a skill ui-shot e descreve os screenshots, ou avisa antes que não consegue. Mudanças de layout exigem antes um mock em texto e o meu OK. Ajustes pequenos ganham uma nota de uma linha.",
-    "updates": [],
+    "updates": [
+      {
+        "date": "2026-12-23",
+        "text": "A contagem só via tarefas que já tinham rodado um comando de captura. Agora ela parte das edições de página, e o card mede o tempo da captura em vez da tarefa inteira."
+      }
+    ],
     "metric": {
-      "unit": "tarefas equivalentes usaram a skill"
+      "unit": "tarefas que editaram uma página a capturaram depois",
+      "note": "Editar uma página é mudar um arquivo de página ou de estilo. Mudanças em arquivos de texto ou de script não são contadas."
     }
   },
   {
