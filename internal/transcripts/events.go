@@ -37,6 +37,8 @@ type Record struct {
 	Tokens int
 	// Skill is the skill Claude Code attributes the reply to, if any.
 	Skill string
+	// Model is the model that wrote the reply.
+	Model string
 }
 
 // IsPrompt reports whether r, a main-transcript record, is a prompt typed by
@@ -144,6 +146,7 @@ func parseRecord(n int, b []byte) (Record, bool, error) {
 	}
 	var msg struct {
 		ID      string          `json:"id"`
+		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
 		Usage   struct {
 			Input      int `json:"input_tokens"`
@@ -156,7 +159,7 @@ func parseRecord(n int, b []byte) (Record, bool, error) {
 			return Record{}, false, err
 		}
 	}
-	rec.MessageID, rec.Skill = msg.ID, l.Skill
+	rec.MessageID, rec.Skill, rec.Model = msg.ID, l.Skill, msg.Model
 	rec.Tokens = msg.Usage.Input + msg.Usage.CacheWrite + msg.Usage.Output
 	c := bytes.TrimSpace(msg.Content)
 	switch {

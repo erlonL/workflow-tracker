@@ -65,6 +65,7 @@ Commands (`internal/decisions`, `cmd/workflow-tracker`):
 - `decisions show <source>` prints a draft and its hash.
 - `decisions approve <source>` shows the draft and hash, asks for confirmation on the terminal, then publishes: validates with `check`, appends to `decisions.json` and `approvals.json`, sets `accepted` to the approval time, logs `measuring`, and measures once. **It refuses when standard input is not a terminal**, and when the state is not `awaiting-approval` (a repeat after publication is a no-op). `--hash` is optional and must match the staged draft when given.
 - `decisions reject <source> [--reason]`, `decisions note <id> <text>` (adds an item to `updates` after `redact` and `check`, and records a new approval hash after confirmation at a terminal), `decisions close <id> [--reason]`.
+- `decisions remeasure <file>` replaces the metric of published decisions, by id, and can add a dated note to each. It requires a terminal, refuses an entry whose current text has no approval, shows every change, asks once and records the new approval hashes.
 - `decisions list` shows each decision's state and the time of the last change.
 - `decisions verify` fails if an entry in `decisions.json` has no `approvals.json` record with its current hash. `.github/workflows/pages.yml` runs it before building, and it can run as a pre-push hook.
 - `decisions backfill` records existing entries as `measuring`, reason `pre-existing`, with approval records. It requires a terminal and refuses when `approvals.json` already has records.

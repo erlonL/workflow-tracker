@@ -88,19 +88,16 @@ func subagentFiles(session string) []string {
 	return p
 }
 
-// subagents checks that each subagent call names a model, and samples the
-// tokens of each subagent. Explore and web-fetch set their own model.
-func subagents(cfg config.Config) (obs []observation, samples []sample) {
+// subagents checks that each subagent call names a model. Explore and
+// web-fetch set their own model.
+func subagents(cfg config.Config) (obs []observation) {
 	for _, s := range sessions(cfg) {
-		for i, p := range append([]string{s}, subagentFiles(s)...) {
+		for _, p := range append([]string{s}, subagentFiles(s)...) {
 			recs, _, err := transcripts.ReadRecords(p)
-			if err != nil || len(recs) == 0 {
+			if err != nil {
 				continue
 			}
-			seen := map[string]bool{}
-			total := 0
 			for _, r := range recs {
-				total += replyTokens(r, seen)
 				for _, b := range r.Blocks {
 					if b.Type != "tool_use" || (b.Name != "Agent" && b.Name != "Task") {
 						continue
@@ -112,12 +109,9 @@ func subagents(cfg config.Config) (obs []observation, samples []sample) {
 					obs = append(obs, observation{r.TS, model != ""})
 				}
 			}
-			if i > 0 {
-				samples = append(samples, sample{recs[0].TS, total})
-			}
 		}
 	}
-	return obs, samples
+	return obs
 }
 
 // commands checks the Bash commands that match: one that also matches avoid
@@ -201,17 +195,53 @@ func orcaHooks(cfg config.Config) ([]observation, error) {
 	return out, nil
 }
 
+// call is one tool call and how it ended.
+type call struct {
+	name    string
+	command string // Bash
+	file    string // Read, Edit, Write
+	at      time.Time
+	done    time.Time // zero if there is no result
+	failed  bool
+	result  string // of a failed call
+}
+
+// addCalls appends the tool calls of r to calls and records the results r
+// carries. pending maps a tool use still open to its index in calls.
+func addCalls(calls []call, pending map[string]int, r transcripts.Record) []call {
+	for _, b := range r.Blocks {
+		switch b.Type {
+		case "tool_use":
+			c := call{name: b.Name, at: r.TS}
+			c.command, _ = b.Input["command"].(string)
+			c.file, _ = b.Input["file_path"].(string)
+			pending[b.ID] = len(calls)
+			calls = append(calls, c)
+		case "tool_result":
+			if i, ok := pending[b.ToolUseID]; ok {
+				delete(pending, b.ToolUseID)
+				calls[i].done, calls[i].failed = r.TS, b.IsError
+				if b.IsError {
+					calls[i].result = b.Result
+				}
+			}
+		}
+	}
+	return calls
+}
+
 // turn is one user prompt and the work until the next.
 type turn struct {
-	start    time.Time
-	tokens   int
-	commands []string
-	skills   map[string]int // tokens by skill
+	session string // path of its transcript
+	start   time.Time
+	tokens  int
+	calls   []call
+	skills  map[string]int // tokens by skill
 }
 
 func (t turn) matches(re *regexp.Regexp) bool {
-	for _, c := range t.commands {
-		if re.MatchString(c) {
+	for _, c := range t.calls {
+		if c.name == "Bash" && re.MatchString(c.command) {
 			return true
 		}
 	}
@@ -229,25 +259,25 @@ func turns(cfg config.Config) []turn {
 			continue
 		}
 		open := false
+		pending := map[string]int{}
 		for _, r := range recs {
 			if r.IsPrompt() {
-				out = append(out, turn{start: r.TS, skills: map[string]int{}})
-				open = true
+				out = append(out, turn{session: p, start: r.TS, skills: map[string]int{}})
+				open, pending = true, map[string]int{}
 				continue
 			}
-			if !open || r.Type != "assistant" {
+			if !open {
 				continue
 			}
 			t := &out[len(out)-1]
+			t.calls = addCalls(t.calls, pending, r)
+			if r.Type != "assistant" {
+				continue
+			}
 			n := replyTokens(r, seen)
 			t.tokens += n
 			if r.Skill != "" {
 				t.skills[r.Skill] += n
-			}
-			for _, b := range r.Blocks {
-				if c, ok := b.Input["command"].(string); ok && b.Type == "tool_use" && b.Name == "Bash" {
-					t.commands = append(t.commands, c)
-				}
 			}
 		}
 	}
@@ -255,22 +285,22 @@ func turns(cfg config.Config) []turn {
 }
 
 // skillUse checks the turns that match pattern, or that use the skill, for
-// use of the skill. With no pattern every observation is a use.
-func skillUse(cfg config.Config, name string, pattern *regexp.Regexp, accepted time.Time) ([]observation, []sample, *SkillUse) {
+// use of the skill. With no pattern every observation is a use. matchedOnly
+// leaves out a turn that uses the skill without matching.
+func skillUse(cfg config.Config, name string, pattern *regexp.Regexp, matchedOnly bool, accepted time.Time) ([]observation, *SkillUse) {
 	var obs []observation
-	var samples []sample
 	use := &SkillUse{}
 	for _, t := range turns(cfg) {
 		n, used := t.skills[name]
-		if !used && (pattern == nil || !t.matches(pattern)) {
-			continue
-		}
-		obs = append(obs, observation{t.start, used})
-		samples = append(samples, sample{t.start, t.tokens})
+		matched := pattern != nil && t.matches(pattern)
 		if used && !t.start.Before(accepted) {
 			use.Uses++
 			use.Tokens += n
 		}
+		if !matched && (matchedOnly || !used) {
+			continue
+		}
+		obs = append(obs, observation{t.start, used})
 	}
-	return obs, samples, use
+	return obs, use
 }

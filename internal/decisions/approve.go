@@ -320,6 +320,103 @@ func Note(cfg config.Config, dir, id, text string, confirm Confirm, now time.Tim
 	return appendEvents(cfg, Event{At: now, Source: d.Source, ID: id, Event: "noted"})
 }
 
+// Change is a new way to measure a published decision.
+type Change struct {
+	Metric Metric `json:"metric"`
+	// Note, if set, is added to the updates.
+	Note string `json:"note,omitempty"`
+}
+
+// Remeasure replaces the metric of published decisions, by id, after the
+// author confirms all of them at once, and records the approval of each new
+// entry. It changes nothing else but the updates, and only an entry that was
+// approved as it stands.
+func Remeasure(cfg config.Config, dir string, changes map[string]Change, confirm Confirm, now time.Time) error {
+	_, list, err := readEntries(dir)
+	if err != nil {
+		return err
+	}
+	approvals, err := readApprovals(dir)
+	if err != nil {
+		return err
+	}
+	next := map[string]Decision{}
+	old := map[string]string{} // hash by id
+	var shown strings.Builder
+	for _, o := range list {
+		c, ok := changes[o.ID]
+		if !ok {
+			continue
+		}
+		if !approved(approvals, o) {
+			return fmt.Errorf("%s has no approval for its current text; review it, then run decisions backfill", o.ID)
+		}
+		d := o
+		d.Metric = c.Metric
+		fmt.Fprintf(&shown, "== %s: %s\nMetric was: %sMetric now: %s", d.ID, d.Title, encode(o.Metric), encode(d.Metric))
+		if text := strings.TrimSpace(c.Note); text != "" {
+			up := Update{Date: now.Local().Format(time.DateOnly), Text: text}
+			d.Updates = append(append([]Update{}, o.Updates...), up)
+			fmt.Fprintf(&shown, "Update: %s %s\n", up.Date, up.Text)
+		}
+		if err := check(d); err != nil {
+			return err
+		}
+		fmt.Fprintf(&shown, "Hash: %s\n\n", Hash(d))
+		next[d.ID], old[d.ID] = d, Hash(o)
+	}
+	for id := range changes {
+		if _, ok := next[id]; !ok {
+			return fmt.Errorf("no decision %q", id)
+		}
+	}
+	if len(next) == 0 {
+		return errors.New("no change")
+	}
+	if ok, err := confirm(shown.String()); err != nil || !ok {
+		if err == nil {
+			err = errors.New("not approved")
+		}
+		return err
+	}
+	err = lockedUpdate(filepath.Join(dir, "decisions.json"), 0o644, func(cur []byte) ([]byte, error) {
+		raw, list, err := parseEntries(cur)
+		if err != nil {
+			return nil, err
+		}
+		done := 0
+		for i, o := range list {
+			d, ok := next[o.ID]
+			if !ok {
+				continue
+			}
+			if Hash(o) != old[o.ID] {
+				return nil, fmt.Errorf("%s changed while you were reading it", o.ID)
+			}
+			raw[i], done = bytes.TrimSpace(encode(d)), done+1
+		}
+		if done != len(next) {
+			return nil, errors.New("a decision was removed while you were reading")
+		}
+		return encode(raw), nil
+	})
+	if err != nil {
+		return err
+	}
+	var add []Approval
+	var evs []Event
+	for _, o := range list {
+		if d, ok := next[o.ID]; ok {
+			add = append(add, Approval{d.ID, Hash(d), now})
+			evs = append(evs, Event{At: now, Source: d.Source, ID: d.ID, Event: "remeasured"})
+		}
+	}
+	if err := addApprovals(dir, add...); err != nil {
+		return err
+	}
+	return appendEvents(cfg, evs...)
+}
+
 // Backfill records the entries that predate approvals as approved and
 // measuring. It is for the one-time move to this lifecycle, so it refuses once
 // any approval exists.

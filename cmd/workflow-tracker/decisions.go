@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -19,6 +21,7 @@ const decisionsUsage = `usage:
   workflow-tracker decisions approve SOURCE [--hash H]       needs a terminal
   workflow-tracker decisions reject SOURCE [--reason TEXT]
   workflow-tracker decisions note ID TEXT                    needs a terminal
+  workflow-tracker decisions remeasure FILE                  needs a terminal
   workflow-tracker decisions close ID [--reason TEXT]
   workflow-tracker decisions list
   workflow-tracker decisions verify [--dir DIR]
@@ -26,7 +29,8 @@ const decisionsUsage = `usage:
   workflow-tracker decisions backfill                        needs a terminal
   workflow-tracker decisions approve-existing ID             needs a terminal
 
-SOURCE is <report>#<number>; a decision's ID also works once it is staged.`
+SOURCE is <report>#<number>; a decision's ID also works once it is staged.
+FILE is JSON: {"<id>": {"metric": {...}, "note": "added to the updates"}}.`
 
 // runDecisions measures the decisions, or runs one of the lifecycle commands.
 func runDecisions(args []string) error {
@@ -76,7 +80,7 @@ func runLifecycle(sub string, args []string) error {
 			pos, args = append(pos, args[0]), args[1:]
 		}
 	}
-	want := map[string]int{"show": 1, "approve": 1, "reject": 1, "note": 2, "close": 1, "list": 0, "verify": 0, "hash": 0, "backfill": 0, "approve-existing": 1}
+	want := map[string]int{"show": 1, "approve": 1, "reject": 1, "note": 2, "remeasure": 1, "close": 1, "list": 0, "verify": 0, "hash": 0, "backfill": 0, "approve-existing": 1}
 	if n, ok := want[sub]; !ok || len(pos) != n {
 		fs.Usage()
 		os.Exit(2)
@@ -111,6 +115,18 @@ func runLifecycle(sub string, args []string) error {
 		return decisions.Reject(cfg, pos[0], *reason, now)
 	case "note":
 		return decisions.Note(cfg, *dir, pos[0], pos[1], confirm, now)
+	case "remeasure":
+		b, err := os.ReadFile(pos[0])
+		if err != nil {
+			return err
+		}
+		var changes map[string]decisions.Change
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&changes); err != nil {
+			return fmt.Errorf("%s: %w", pos[0], err)
+		}
+		return decisions.Remeasure(cfg, *dir, changes, confirm, now)
 	case "close":
 		return decisions.Close(cfg, pos[0], *reason, now)
 	case "list":

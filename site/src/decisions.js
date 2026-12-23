@@ -42,18 +42,39 @@ function status({ followed, total }) {
   if (!total) return [D.statusNone, 'none'];
   const p = followed / total;
   if (p >= 0.9) return [D.statusGood, 'good'];
-  return p >= 0.5 ? [D.statusPartly, 'none'] : [D.statusBad, 'bad'];
+  if (p >= 0.5) return [D.statusPartly, 'none'];
+  return [followed ? D.statusRarely : D.statusBad, 'bad'];
 }
 
-// tokens returns a headline and a line of detail.
-function tokens(d, m) {
+// Each kind of gain gives a headline and a line of detail. A verdict from the
+// measure replaces a headline that would claim a difference.
+const verdict = (g, head) => (g.verdict === 'few' ? D.fewRecords : g.verdict === 'chance' ? D.noDifference : head);
+const gains = {
+  tokens: ({ n, ...g }) => {
+    const change = n.without ? Math.round((n.with / n.without - 1) * 100) : 0;
+    const head = change > 0 ? D.more(change) : change < 0 ? D.fewer(-change) : D.noChange;
+    return [verdict(g, head), D.tokensDetail(num(n.with), num(n.without))];
+  },
+  retries: ({ n }) => (n.commits ? [D.of(num(n.rejected), num(n.commits)), D.retriesDetail] : [D.statusNone, '']),
+  capture: ({ n, ...g }) => [verdict(g, D.captureHead(num(n.secBefore), num(n.secAfter))),
+    D.captureDetail(num(n.nBefore), num(n.nAfter), num(n.failBefore), num(n.failAfter))],
+  shipping: ({ n, ...g }) => [verdict(g, D.shippingHead(num(n.callsBefore), num(n.callsAfter))),
+    D.shippingDetail(num(n.nAfter), num(n.callsAfter), num(n.failAfter), num(n.nBefore), num(n.callsBefore), num(n.failBefore))],
+  models: ({ n }) => {
+    if (!n.total) return [D.statusNone, ''];
+    const pct = (x) => Math.round((x / n.total) * 100);
+    return [D.modelsHead(pct(n.cheaper)), `${D.modelsRest(pct(n.costlier))} ${D.modelsBefore(num(n.sessionsBefore), n.helpersBefore)}`];
+  },
+};
+
+// second is the box beside "Followed": what else the decision was meant to
+// change. It returns a heading, a headline and a line of detail.
+function second(d, m) {
   const use = m.skill ? D.skillUsed(num(m.skill.uses), num(m.skill.tokens)) : '';
-  if (d.metric.noTokens) return [d.metric.tokensHead || D.noEffect, use + d.metric.noTokens];
-  const t = m.tokens;
-  if (!t || t.before === null || t.after === null) return [D.notEnough, use];
-  const change = Math.round((1 - t.after / t.before) * 100);
-  const head = change > 0 ? D.fewer(change) : change < 0 ? D.more(-change) : D.noChange;
-  return [head, use + D.tokensDetail(num(t.before), num(t.after), t.nBefore, t.nAfter)];
+  if (d.metric.noTokens) return [D.tokens, d.metric.tokensHead || D.noEffect, use + d.metric.noTokens];
+  if (!m.gain) return [D.tokens, D.notMeasured, use];
+  const [head, detail] = gains[m.gain.kind](m.gain);
+  return [D.gainTitle[m.gain.kind], head, [detail, use].filter(Boolean).join(' ')];
 }
 
 const $ = (sel) => document.querySelector(sel);
@@ -196,15 +217,18 @@ function renderEntry(d) {
     const f = section(stats, D.followed);
     add(f, 'p', m.after.total ? of(m.after) : d.metric.kind === 'none' ? D.notMeasured : D.statusNone, 'big');
     const unit = m.after.total ? `${d.metric.unit}.` : '';
-    const before = m.before.total ? D.before(of(m.before)) : '';
+    // With a random assignment, the other group is not an earlier time.
+    const other = d.metric.kind === 'random-split' ? D.withoutRules : D.before;
+    const before = m.before.total ? other(of(m.before)) : '';
+    const chance = m.gain?.followedChance ? D.chance : '';
     const from = d.effective ? D.from(date(d.effective, true)) : '';
-    add(f, 'p', [unit, before, from, d.metric.note].filter(Boolean).join(' '));
+    add(f, 'p', [unit, before, chance, from, d.metric.note].filter(Boolean).join(' '));
     if (m.days.length) {
       const days = add(f, 'div', '', 'days');
       m.days.slice(-7).forEach((x) => add(days, 'span', `${date(x.date)}: ${num(x.followed)}/${num(x.total)}`));
     }
-    const [big, detail] = tokens(d, m);
-    const t = section(stats, D.tokens);
+    const [heading, big, detail] = second(d, m);
+    const t = section(stats, heading);
     add(t, 'p', big, 'big');
     if (detail) add(t, 'p', detail);
   }

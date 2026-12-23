@@ -24,7 +24,7 @@ Writing:
 - The page is public: no names of people, no project or repository names ({{private}}), no file paths, no quotes from prompts. Say "a web app" or "one project".
 
 metric says how a script checks that the decision is followed. Use the first that fits:
-1. A skill was adopted: {"kind": "skill", "skill": "its exact name", "turns": "regexp of Bash commands for the same task without the skill", "unit": "matching tasks used the skill"}
+1. A skill was adopted: {"kind": "skill", "skill": "its exact name", "turns": "regexp of the Bash commands of the task the skill is for", "unit": "matching tasks used the skill"}
 2. It is visible in the Bash commands agents run: {"kind": "commands", "match": "regexp of the commands the decision is about", "avoid": "regexp of the ones that break it", "unit": "git add calls named their files"}
 3. It is about which model a subagent call names: {"kind": "subagents", "unit": "helper calls named a model"}
 4. Otherwise: {"kind": "none", "note": "one short sentence on why it cannot be measured automatically"}
@@ -32,4 +32,10 @@ Do not stretch a metric: if following the decision would not change the count, u
 - Regexps are Go RE2, matched anywhere in the command. No lookaround. Escape backslashes for JSON.
 - "unit" is shown after "N of M".
 - Optional "note": a limit of the metric, one short sentence.
-- Tokens: if the decision could change token use, add "turns" (a regexp of the Bash commands of the tasks to compare). Otherwise add "noTokens": one short sentence on why.
+- Second measure: the page also shows what the decision was meant to change. Add "gain" only when one of these is that change:
+  "retries" (commits): commit messages a hook rejected.
+  "capture" (skill): time to the first screenshot. Also needs "files" (regexp of the edited paths the decision is about) and "match" (the capture commands).
+  "shipping" (skill): Git commands per task. "turns" must match only the command that does the task.
+  "models" (subagents): helper tokens on a cheaper model.
+  Otherwise add "noTokens", one short sentence on what is not measured and why, and "tokensHead": "Not measured".
+- A change over time does not show that the decision caused it. Never pick a measure for making the decision look good.

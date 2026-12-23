@@ -51,21 +51,6 @@ func TestEffectiveStartsMeasuring(t *testing.T) {
 	}
 }
 
-func TestCompareMinimum(t *testing.T) {
-	var s []sample
-	for i := 1; i <= minSample; i++ {
-		s = append(s, sample{accepted.Add(-time.Hour), i * 100}, sample{accepted, i * 10})
-	}
-	got := compare(s, accepted, accepted.Add(-baseline))
-	if got.Before == nil || *got.Before != 300 || *got.After != 30 {
-		t.Fatalf("got %+v", got)
-	}
-	got = compare(s[1:], accepted, accepted.Add(-baseline))
-	if got.Before != nil || got.After != nil || got.NBefore != minSample-1 {
-		t.Fatalf("too few samples: got %+v", got)
-	}
-}
-
 func TestCommitFollows(t *testing.T) {
 	for _, c := range []struct {
 		subject, co string
@@ -117,18 +102,15 @@ func TestSkillUse(t *testing.T) {
 		prompt(2), reply(2, "m3", "", "git push"),
 		prompt(3), reply(3, "m4", "", "ls"), // no match
 	)
-	obs, samples, use := skillUse(cfg, "ship", regexp.MustCompile(`git push`), accepted)
+	obs, use := skillUse(cfg, "ship", regexp.MustCompile(`git push`), false, accepted)
 	if *use != (SkillUse{1, 111}) {
 		t.Errorf("use %+v", *use)
-	}
-	if len(samples) != 3 || samples[1].tokens != 111 {
-		t.Errorf("samples %+v", samples)
 	}
 	r := summarize(obs, accepted, accepted.Add(-baseline))
 	if r.Before != (Count{0, 1}) || r.After != (Count{1, 2}) {
 		t.Errorf("before %v after %v", r.Before, r.After)
 	}
-	if obs, _, _ := skillUse(cfg, "ship", nil, accepted); len(obs) != 1 || !obs[0].followed {
+	if obs, _ := skillUse(cfg, "ship", nil, false, accepted); len(obs) != 1 || !obs[0].followed {
 		t.Errorf("no pattern: %+v", obs)
 	}
 }
@@ -137,7 +119,7 @@ func TestSubagents(t *testing.T) {
 	call := func(in string) string {
 		return fmt.Sprintf(`{"type":"assistant","sessionId":"s","timestamp":"%s","message":{"id":"x","content":[{"type":"tool_use","name":"Agent","id":"t","input":%s}]}}`, stamp(1), in)
 	}
-	obs, _ := subagents(writeSession(t, call(`{"model":"haiku"}`), call(`{}`), call(`{"subagent_type":"Explore"}`)))
+	obs := subagents(writeSession(t, call(`{"model":"haiku"}`), call(`{}`), call(`{"subagent_type":"Explore"}`)))
 	if len(obs) != 2 || !obs[0].followed || obs[1].followed {
 		t.Fatalf("got %+v", obs)
 	}

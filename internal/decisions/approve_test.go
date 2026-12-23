@@ -3,6 +3,7 @@ package decisions
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -206,6 +207,38 @@ func TestNoteAndClose(t *testing.T) {
 	}
 	if err := Close(cfg, "a", "", now); err == nil {
 		t.Error("closed a closed decision")
+	}
+}
+
+func TestRemeasure(t *testing.T) {
+	cfg, dir := staged(t)
+	if _, err := Approve(cfg, dir, "a", "", yes, "", accepted); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "decisions.json")
+	before := read(t, path)
+	changes := map[string]Change{"a": {Metric: Metric{Kind: "none", Note: "m", TokensHead: "Not measured"}, Note: "measured another way"}}
+	pipe, _, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, confirm := range map[string]Confirm{"a refusal": no, "a pipe": TerminalConfirm(pipe, io.Discard)} {
+		if err := Remeasure(cfg, dir, changes, confirm, accepted); err == nil || read(t, path) != before {
+			t.Errorf("%s changed the entry: %v", name, err)
+		}
+	}
+	if err := Remeasure(cfg, dir, map[string]Change{"zz": changes["a"]}, yes, accepted); err == nil {
+		t.Error("changed a missing decision")
+	}
+	if err := Remeasure(cfg, dir, changes, yes, accepted); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := parse([]byte(read(t, path)))
+	if list[0].Metric.Note != "m" || len(list[0].Updates) != 1 || list[0].Decision != "d" {
+		t.Errorf("entry %+v", list[0])
+	}
+	if err := Verify(dir); err != nil {
+		t.Errorf("verify after remeasure: %v", err)
 	}
 }
 

@@ -16,6 +16,8 @@ A decision is published on the public site, so the author approves it in their o
 
 Propose the dated item to the author, who adds it with `workflow-tracker decisions note <id> "<text>"`. The note changes the entry's hash, so update its entry in `decisions.pt.json` (text and `of`) too. `workflow-tracker decisions list` shows where each decision stands.
 
+How a decision is measured changes only with `workflow-tracker decisions remeasure <file>`, which the author runs. Write the file as `{"<id>": {"metric": {...}, "note": "why it changed"}}`, then update `decisions.pt.json` the same way as for a note.
+
 ## Why the files are off limits
 
 `decisions.json` and `approvals.json` change only through `workflow-tracker decisions` commands. CI runs `workflow-tracker decisions verify` and refuses a deploy with an entry that has no approval for its current text.
