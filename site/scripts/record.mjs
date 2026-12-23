@@ -20,17 +20,26 @@ const ctx = await browser.newContext({
   viewport: { width: 1280, height: 720 },
   recordVideo: { dir: tmp, size: { width: 1280, height: 720 } },
 });
+const opened = Date.now();
 const page = await ctx.newPage();
 await page.goto('http://localhost:5198/en/');
-await page.waitForTimeout(1200);
+// The video starts with the page still unstyled; that stretch is cut off below.
+await page.waitForFunction(() => window.__total);
+// The README shows the animation alone, without the site header and the scroll bar under it.
+await page.addStyleTag({ content: '.nav, .progress { display: none !important; }' });
+await page.evaluate(() => document.fonts.ready);
+await page.waitForTimeout(500);
+const skip = String((Date.now() - opened) / 1000);
 
 // Ease through each stop and hold so the viewer can read it.
-const stops = [0, 2.9, 5.6, 7.0, 8.6, 11.0, 11.4];
+const stops = [0, 3.2, 5.6, 7.0, 8.7, 11.5];
 for (const [i, s] of stops.entries()) {
-  await page.evaluate(([from, to]) => new Promise((done) => {
+  // The last move is slower, so the count of requests can be followed.
+  const dur = i === stops.length - 1 ? 3500 : 1800;
+  await page.evaluate(([from, to, dur]) => new Promise((done) => {
     const max = document.getElementById('scroller').offsetHeight - innerHeight;
     const y = (v) => (v / window.__total) * max;
-    const t0 = performance.now(), dur = 1800;
+    const t0 = performance.now();
     const tick = (now) => {
       const k = Math.min(1, (now - t0) / dur);
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
@@ -38,7 +47,7 @@ for (const [i, s] of stops.entries()) {
       k < 1 ? requestAnimationFrame(tick) : done();
     };
     requestAnimationFrame(tick);
-  }), [i === 0 ? 0 : stops[i - 1], s]);
+  }), [i === 0 ? 0 : stops[i - 1], s, dur]);
   await page.waitForTimeout(s === 0 ? 1200 : 2200);
 }
 await ctx.close();
@@ -47,8 +56,10 @@ await server.close();
 
 const webm = readdirSync(tmp).find((f) => f.endsWith('.webm'));
 renameSync(`${tmp}/${webm}`, `${tmp}/in.webm`);
+// The scroll is recorded at reading pace and played back this much faster.
+const fast = 'setpts=PTS/4';
 const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a]);
-ff('-i', `${tmp}/in.webm`, '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-crf', '24', '-movflags', '+faststart', `${outDir}timeline.mp4`);
-ff('-i', `${tmp}/in.webm`, '-vf', 'fps=10,scale=880:-1:flags=lanczos,palettegen=max_colors=96', `${tmp}/p.png`);
-ff('-i', `${tmp}/in.webm`, '-i', `${tmp}/p.png`, '-lavfi', 'fps=10,scale=880:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4', `${outDir}timeline.gif`);
+ff('-ss', skip, '-i', `${tmp}/in.webm`, '-vf', `${fast},fps=30,format=yuv420p`, '-c:v', 'libx264', '-crf', '24', '-movflags', '+faststart', `${outDir}timeline.mp4`);
+ff('-ss', skip, '-i', `${tmp}/in.webm`, '-vf', `${fast},fps=20,scale=880:-1:flags=lanczos,palettegen=max_colors=96`, `${tmp}/p.png`);
+ff('-ss', skip, '-i', `${tmp}/in.webm`, '-i', `${tmp}/p.png`, '-lavfi', `${fast},fps=20,scale=880:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4`, `${outDir}timeline.gif`);
 console.log('wrote', outDir);
