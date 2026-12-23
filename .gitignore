@@ -5,3 +5,5 @@ site/dist/
 site/decisions/*.lock
 
 /reports/
+
+.feega/
