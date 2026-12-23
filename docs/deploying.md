@@ -14,6 +14,19 @@ The tracker has two outputs: the public site and the local install. Neither need
 
 Rollback: revert the commit and push. Pages redeploys the previous content.
 
+## Decision metrics
+
+The daily run (`workflow-tracker decisions --publish`) commits `site/decisions/metrics.json` alone and pushes it to `main`, which deploys the site. It publishes nothing, and says why in the journal, when the checkout is on another branch, is behind `origin/main`, or has an unpushed commit of yours. A failed push is tried again on the next run. These commits carry a `Decisions-Publish` trailer and are left out of the commit measure.
+
+The run commits under your git hooks, with the `PATH` of the systemd user manager. A hook that needs a tool outside that `PATH` (Node installed through nvm, for example) needs a drop-in at `~/.config/systemd/user/workflow-tracker-decisions.service.d/path.conf`:
+
+```ini
+[Service]
+Environment=PATH=%h/.nvm/versions/node/<version>/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+```
+
+Then run `systemctl --user daemon-reload`.
+
 ## Local install
 
 `make install` builds `bin/workflow-tracker` and runs `workflow-tracker install` (see the README). `workflow-tracker uninstall` removes what it placed and keeps the data. Neither is part of CI.

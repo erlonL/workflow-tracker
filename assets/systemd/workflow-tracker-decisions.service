@@ -3,4 +3,4 @@ Description=workflow-tracker decisions
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/workflow-tracker decisions
+ExecStart=%h/.local/bin/workflow-tracker decisions --publish

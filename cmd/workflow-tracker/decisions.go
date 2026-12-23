@@ -13,7 +13,8 @@ import (
 )
 
 const decisionsUsage = `usage:
-  workflow-tracker decisions [--dir DIR]                     measure the decisions
+  workflow-tracker decisions [--dir DIR] [--publish]         measure the decisions;
+                                                             --publish pushes metrics.json
   workflow-tracker decisions show SOURCE
   workflow-tracker decisions approve SOURCE [--hash H]       needs a terminal
   workflow-tracker decisions reject SOURCE [--reason TEXT]
@@ -35,6 +36,7 @@ func runDecisions(args []string) error {
 	fs := flag.NewFlagSet("decisions", flag.ExitOnError)
 	fs.Usage = func() { fmt.Fprintln(os.Stderr, decisionsUsage) }
 	dir := fs.String("dir", "", "directory of decisions.json; metrics.json is written there")
+	publish := fs.Bool("publish", false, "commit and push metrics.json")
 	fs.Parse(args)
 	if fs.NArg() > 0 {
 		fs.Usage()
@@ -53,7 +55,10 @@ func runDecisions(args []string) error {
 		}
 	}
 	redact.SetLiterals(gitConfig("user.name"))
-	return decisions.Run(cfg, *dir, gitConfig("user.email"), time.Now())
+	if err := decisions.Run(cfg, *dir, gitConfig("user.email"), time.Now()); err != nil || !*publish {
+		return err
+	}
+	return decisions.Publish(*dir, os.Stdout)
 }
 
 func runLifecycle(sub string, args []string) error {

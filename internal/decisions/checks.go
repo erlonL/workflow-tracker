@@ -32,7 +32,7 @@ func commitFollows(subject, coAuthors string) bool {
 }
 
 // commits checks the user's own non-merge commits on local branches of every
-// repository under root. A repository git cannot read is reported on stderr.
+// repository under root, leaving out the ones Publish made. A repository git cannot read is reported on stderr.
 func commits(root, email string, since time.Time) ([]observation, error) {
 	if email == "" {
 		return nil, fmt.Errorf("git user.email is not set")
@@ -41,7 +41,7 @@ func commits(root, email string, since time.Time) ([]observation, error) {
 	err := gitrepo.Walk(root, func(p string) {
 		cmd := exec.Command("git", "-C", p, "log", "--branches", "--no-merges", "--fixed-strings",
 			"--author=<"+email+">", "--since="+since.Format(time.RFC3339),
-			"--format=%cI%x1f%s%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)")
+			"--format=%cI%x1f%s%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)%x1f%(trailers:key="+publishTrailer+",valueonly,separator=%x2C)")
 		cmd.Env = append(os.Environ(), "GIT_TRACE2_EVENT=0") // keep it out of the activity log
 		b, err := cmd.Output()
 		if err != nil {
@@ -50,7 +50,7 @@ func commits(root, email string, since time.Time) ([]observation, error) {
 		}
 		for _, l := range strings.Split(string(b), "\n") {
 			f := strings.Split(l, "\x1f")
-			if len(f) != 3 {
+			if len(f) != 4 || f[3] != "" { // f[3]: a commit Publish made
 				continue
 			}
 			if at, err := time.Parse(time.RFC3339, f[0]); err == nil {
