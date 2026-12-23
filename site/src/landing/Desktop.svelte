@@ -81,7 +81,6 @@
     <div class="say">{t('landing.chat.say2')}</div>
     <div class="tool">{t('landing.chat.step2a')}</div>
     <div class="tool next">{t('landing.chat.step2b')}</div>
-    <div class="input"><i class="caret" data-anim="caret"></i></div>
   </div>
 </div>
 

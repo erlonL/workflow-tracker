@@ -4,12 +4,7 @@
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
   import Lenis from 'lenis';
   import { buildTimeline, DURATION } from './timeline.js';
-  import Desktop from './Desktop.svelte';
-  import Popup from './Popup.svelte';
-  import Digest from './Digest.svelte';
-  import Detail from './Detail.svelte';
-  import After from './After.svelte';
-  import Dot from './Dot.svelte';
+  import Field from './Field.svelte';
   import Captions from './Captions.svelte';
 
   gsap.registerPlugin(ScrollTrigger);
@@ -19,7 +14,6 @@
   let height = $state(0);
   const scale = $derived(Math.min(width / 1600, height / 900));
 
-  let time = $state(0);
   let root;
   let bar;
 
@@ -33,7 +27,6 @@
       document.documentElement.classList.add('static');
       idle.forEach((t) => t.kill());
       tl.time(at);
-      time = at;
     };
 
     // Dev server only: ?t=6.6 holds the page at that moment.
@@ -51,7 +44,6 @@
       trigger: scroller, start: 'top top', end: 'bottom bottom', scrub: true, animation: tl,
       onUpdate: (self) => {
         bar.style.transform = `scaleX(${self.progress})`;
-        time = self.progress * DURATION;
       },
     });
 
@@ -64,34 +56,19 @@
 
 <div class="fit" bind:this={root} bind:clientWidth={width} bind:clientHeight={height} aria-hidden="true">
   <div class="art" style:transform="translate(-50%, -50%) scale({scale})">
-    <Desktop />
-    <Popup />
-    <Digest />
-    <Detail />
-    <After />
-    <Dot />
+    <Field />
   </div>
 </div>
 <Captions />
 <div class="progress"><i bind:this={bar}></i></div>
-{#if import.meta.env.DEV}
-  <output class="clock">t = {time.toFixed(2)}</output>
-{/if}
 
 <style>
   .fit { position: absolute; inset: 0; }
   .art {
-    --stage-line: rgba(133, 133, 134, .30);
-    --stage-soft: rgba(133, 133, 134, .10);
-    --muted: #6b6b6d;
-    --green: #0F7A52;
     --green-edge: #1FB16F;
-    --green-bg: #E3F6EC;
-    --green-ink: #0B6B45;
     position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px;
     text-rendering: geometricPrecision; white-space: nowrap;
   }
   .progress { position: absolute; left: 0; right: 0; top: 68px; height: 2px; }
   .progress i { display: block; height: 100%; background: var(--blue); transform: scaleX(0); transform-origin: left; }
-  .clock { position: absolute; right: 12px; top: 80px; padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--white); font: 12px var(--mono); pointer-events: none; }
 </style>

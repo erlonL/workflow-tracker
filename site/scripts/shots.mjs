@@ -12,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
 await page.goto(`http://localhost:5199/${lang}/`);
 await page.waitForTimeout(500);
-for (const s of [0, 2.0, 4.6, 6.2, 8.4, 10.8]) {
+for (const s of [0.6, 2.9, 5.6, 8.6, 11.0]) {
   await page.evaluate((v) => window.__goto(v), s);
   await page.waitForTimeout(1800);
   await page.screenshot({ path: `${out}/step-${s}.png` });

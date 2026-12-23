@@ -1,101 +1,86 @@
 // Every time of the landing animation lives here. `at` and `dur` are in scroll
 // seconds; the page is DURATION seconds long. To find a moment, open the dev
-// server at /en/?t=6.6, or read the clock in the corner while you scroll.
+// server at /en/?t=6.6.
 import gsap from 'gsap';
+import { STROKES, ORBS, CENTER, SKILL, PILL, FUSED, FIT } from './field.js';
 
-export const DURATION = 11.5;
+export const DURATION = 12;
 
-export const CAPTION_AT = [0, 1.0, 3.2, 6.4, 7.6, 9.0];
-
-// Green ripples around the dot.
-export const PING_AT = { popup: 1.0, after: 9.3 };
+// 1 the week · 2 Sunday · 3 six suggestions · 4 the skill · 5 the week after
+export const CAPTION_AT = [0, 1.6, 3.6, 6.4, 9.0];
 
 export const STEPS = {
-  // Sunday: the popup drops from the dot
-  popupIn: { at: 1.0, dur: 0.7, ease: 'back.out(1.6)' },
-  // The dot turns green when the new analysis is done, white again the week after
-  dotGreen: { at: 1.0, dur: 0.4 },
-  dotWhite: { at: 9.2, dur: 0.4 },
-  // The popup opens into the digest; the desktop steps aside
-  windowsOut: { at: 3.0, dur: 0.9, stagger: 0.1, ease: 'power1.in' },
-  popupOut: { at: 3.2, dur: 0.4 },
-  digestIn: { at: 3.3, dur: 0.8, ease: 'power3.out' },
-  rowsIn: { at: 3.7, dur: 0.45, stagger: 0.16, ease: 'power2.out' },
-  // One suggestion fits: the rest recede
-  othersRecede: { at: 5.3, dur: 0.5 },
-  highlight: { at: 5.3, dur: 0.4 },
-  fitPill: { at: 5.5, dur: 0.4 },
-  // The card opens with the evidence and the skill, and you accept a draft
-  digestOut: { at: 6.4, dur: 0.5 },
-  detailIn: { at: 6.5, dur: 0.6, ease: 'power3.out' },
-  sectionsIn: { at: 6.6, dur: 0.5, stagger: 0.28, ease: 'power2.out' },
-  acceptPress: { at: 7.7, dur: 0.15 },
-  acceptLabelOut: { at: 7.85, dur: 0.2 },
-  accepted: { at: 7.85, dur: 0.3 },
-  helpedIn: { at: 7.95, dur: 0.5, ease: 'power2.out' },
-  // The week after: the counts, taken again
-  detailOut: { at: 9.0, dur: 0.5 },
-  afterIn: { at: 9.2, dur: 0.6, ease: 'power3.out' },
-  afterItems: { at: 9.3, dur: 0.5, stagger: 0.3, ease: 'power2.out' },
+  // The week falls into the dot
+  collapse: { at: 1.2, dur: 1.0, stagger: 0.02, ease: 'power3.in' },
+  dotIn: { at: 1.2, dur: 0.4 },
+  dotBloom: { at: 2.2, dur: 0.5, ease: 'back.out(2)' },
+  ripple: { at: 2.6, dur: 0.9, ease: 'power1.out' },
+  coolOut: { at: 1.6, dur: 1.0 },
+  // Six suggestions come out of it; one fits
+  dotOut: { at: 3.4, dur: 0.4 },
+  orbsOut: { at: 3.4, dur: 0.8, stagger: 0.06, ease: 'back.out(1.4)' },
+  othersFade: { at: 4.8, dur: 0.6 },
+  fitSwell: { at: 4.8, dur: 0.6, ease: 'back.out(1.6)' },
+  // The repeats come back pulsing out of step, are pulled into the orb, and
+  // close into one thick stroke
+  othersOut: { at: 6.2, dur: 0.4 },
+  repeatsBack: { at: 6.2, dur: 0.7, stagger: 0.03, ease: 'power2.out' },
+  pull: { at: 7.0, dur: 0.8, stagger: 0.03, ease: 'power3.inOut' },
+  fitIn: { at: 6.7, dur: 0.3, ease: 'power2.in' },
+  close: { at: 8.0, dur: 0.35, ease: 'power4.in' },
+  skillIn: { at: 8.35, dur: 0.6, ease: 'elastic.out(1, 0.45)' },
+  ring: { at: 8.35, dur: 0.8, ease: 'power2.out' },
+  // The week after: the pill sits in a calmer, warmer field; 9 of the 11
+  // requests flow into it one by one, 2 still drift loose
+  sessionsBack: { at: 9.0, dur: 0.9, stagger: 0.015, ease: 'power2.out' },
+  warmIn: { at: 9.0, dur: 1.0 },
+  usesIn: { at: 9.1, dur: 0.5, stagger: 0.03, ease: 'power2.out' },
+  absorb: { at: 9.7, dur: 0.4, stagger: 0.13, ease: 'power2.in' },
+  looseOut: { at: 9.3, dur: 0.8, ease: 'power2.out' },
+  still: { at: 11.3 },
 };
 
-// The dot on the dark top bar: white at rest, the ripple's green once analysed.
-const DOT_WHITE = '#FFFFFF';
-const DOT_GREEN = '#1FB16F';
-
-// Where the popup and the digest grow from, in their own box.
-const POPUP_ORIGIN = '301px -17px'; // the tip of its arrow, under the dot
-const DIGEST_ORIGIN = '100% 0%'; // its top right corner
+const ROW = SKILL.row + SKILL.gap;
 
 // buildTimeline finds the elements by their data-anim name inside root, sets
-// how they start, and returns the paused timeline and the idle loops.
+// how they start, and returns the paused timeline.
 export function buildTimeline(root) {
   const all = (name) => [...root.querySelectorAll(`[data-anim="${name}"]`)];
   const one = (name) => root.querySelector(`[data-anim="${name}"]`);
 
   const captions = all('caption');
-  const windows = all('window');
-  const popup = one('popup');
-  const digest = one('digest');
-  const rows = all('suggestion');
-  const [, ...others] = rows; // the first one is the one that fits
-  const detail = one('detail');
-  const sections = all('section');
-  const helped = one('helped');
-  const accept = one('accept');
-  const after = one('after');
-  const afterItems = all('after-item');
+  const sessions = all('session');
+  const repeats = all('repeat').sort((a, b) => a.dataset.k - b.dataset.k);
+  const strokes = [...root.querySelectorAll('.stroke')];
+  const orbs = all('orb');
+  const others = orbs.filter((_, i) => i !== FIT);
+  const fit = orbs[FIT];
+  const skill = one('skill');
+  const core = one('core');
   const ripple = one('ripple');
+  const ring = one('ring');
+  // The week-after figure counts up as the uses arrive ("9 de 11").
+  const fig = captions[4].querySelector('.fig');
+  const figText = fig.textContent;
+  // The number in the sentence under it counts with the figure, so the two always agree.
+  const line = captions[4].querySelector('h2');
+  const lineText = line.textContent;
+
+  // Each stroke's home, read back from the data it was drawn from.
+  const home = new Map(strokes.map((el, i) => [el, STROKES[i]]));
+  const toCenter = (el) => ({ x: CENTER.x - (home.get(el).x + home.get(el).w / 2), y: CENTER.y - home.get(el).y });
+  const toRow = (el, k) => ({ x: SKILL.x - home.get(el).x, y: SKILL.y + k * ROW - home.get(el).y });
 
   gsap.set(captions, { autoAlpha: 0, y: 20 });
   gsap.set(captions[0], { autoAlpha: 1, y: 0 });
-  // Scenes and overlays hide with autoAlpha (opacity plus visibility), so one that
-  // is not showing cannot be clicked, or selected in Feega, over the one that is.
-  gsap.set(popup, { autoAlpha: 0, transformOrigin: POPUP_ORIGIN, scale: 0.8, y: -10 });
-  gsap.set(digest, { autoAlpha: 0, transformOrigin: DIGEST_ORIGIN, scale: 0.5 });
-  gsap.set(rows, { opacity: 0, y: 10 });
-  gsap.set([one('highlight'), one('fit-pill'), one('accept-done')], { autoAlpha: 0 });
-  gsap.set([detail, after], { autoAlpha: 0, y: 10 });
-  gsap.set([...sections, helped, ...afterItems], { opacity: 0, y: 12 });
-  gsap.set(ripple, { opacity: 0 });
-
-  // Idle life on the desktop, independent of scroll
-  const idle = [
-    gsap.to(one('caret'), { opacity: 0, duration: 0.5, repeat: -1, yoyo: true, ease: 'steps(1)', repeatDelay: 0.1 }),
-    gsap.fromTo(one('pulse'), { scale: 1, opacity: 0.4 }, { scale: 16 / 6, opacity: 0, duration: 1.8, repeat: -1, ease: 'power1.out' }),
-  ];
+  gsap.set(orbs, { autoAlpha: 0, scale: 0.2, x: (i) => CENTER.x - (parseFloat(orbs[i].style.left) + 32) });
+  gsap.set([skill, ring, one('warm'), ripple, core], { autoAlpha: 0 });
+  gsap.set(core, { scale: 0.6 });
 
   const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, paused: true });
   const step = (name, targets, vars) => {
     const { at, dur, ...rest } = STEPS[name];
     tl.to(targets, { ...vars, ...rest, duration: dur }, at);
-  };
-  const ping = (at) => tl.fromTo(ripple, { width: 14, height: 14, opacity: 0.9 }, { width: 54, height: 54, opacity: 0, duration: 0.9, ease: 'power1.out', immediateRender: false }, at);
-
-  const dotParts = [one('core'), one('pulse')];
-  const dotColor = (name, from, to) => {
-    const { at, dur } = STEPS[name];
-    tl.fromTo(dotParts, { backgroundColor: from }, { backgroundColor: to, duration: dur, immediateRender: false }, at);
   };
 
   CAPTION_AT.forEach((at, i) => {
@@ -104,36 +89,60 @@ export function buildTimeline(root) {
       .fromTo(captions[i], { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.35 }, at + 0.05);
   });
 
-  step('popupIn', popup, { autoAlpha: 1, scale: 1, y: 0 });
-  ping(PING_AT.popup);
-  dotColor('dotGreen', DOT_WHITE, DOT_GREEN);
+  // 1 → 2: everything falls into the dot, which blooms green
+  step('collapse', gsap.utils.shuffle([...strokes]), { x: (_, el) => toCenter(el).x, y: (_, el) => toCenter(el).y, scaleX: 0.05, autoAlpha: 0 });
+  step('coolOut', one('cool'), { autoAlpha: 0 });
+  step('dotIn', core, { autoAlpha: 1 });
+  step('dotBloom', core, { scale: 3.2, backgroundColor: '#1FB16F' });
+  tl.fromTo(ripple, { autoAlpha: 0.9, scale: 1 }, { autoAlpha: 0, scale: 4, duration: STEPS.ripple.dur, ease: STEPS.ripple.ease, immediateRender: false }, STEPS.ripple.at);
 
-  step('windowsOut', windows, { autoAlpha: 0 });
-  step('popupOut', popup, { autoAlpha: 0 });
-  step('digestIn', digest, { autoAlpha: 1, scale: 1 });
-  step('rowsIn', rows, { opacity: 1, y: 0 });
+  // 2 → 3: six suggestions; the one that fits takes the repeats' blue
+  step('dotOut', core, { autoAlpha: 0, scale: 1 });
+  step('orbsOut', orbs, { autoAlpha: 1, scale: 1, x: 0 });
+  step('othersFade', others, { autoAlpha: 0.55, scale: 0.45 });
+  step('fitSwell', fit, { scale: 1.7, x: CENTER.x - ORBS[FIT].x, background: 'radial-gradient(circle at 34% 30%, #fff 0 8%, #9FDDF5 40%, #01A1E1 100%)' });
 
-  step('othersRecede', others, { opacity: 0.25 });
-  step('highlight', one('highlight'), { autoAlpha: 1 });
-  step('fitPill', one('fit-pill'), { autoAlpha: 1 });
+  // 3 → 4: the repeats come back pulsing out of step, are pulled into the
+  // orb as 11 rows, then the gaps close into one green stroke
+  const bars = repeats.map((el) => el.firstChild);
+  step('othersOut', others, { autoAlpha: 0 });
+  step('repeatsBack', repeats, { x: 0, y: 0, scaleX: 1, autoAlpha: 1 });
+  tl.set(bars, { animationName: 'none' }, STEPS.pull.at);
+  step('pull', repeats, { x: (k, el) => toRow(el, k).x, y: (k, el) => toRow(el, k).y, width: SKILL.width });
+  step('fitIn', fit, { scale: 0.3, autoAlpha: 0 });
+  step('close', repeats, { y: (k, el) => PILL.y + k * ((PILL.h - SKILL.row) / 10) - home.get(el).y });
+  tl.to(bars, { backgroundColor: '#1FB16F', duration: STEPS.close.dur, ease: 'none' }, STEPS.close.at);
+  tl.set(repeats, { autoAlpha: 0 }, STEPS.skillIn.at);
+  tl.set(skill, { autoAlpha: 1 }, STEPS.skillIn.at);
+  tl.fromTo(skill, { scaleX: 1.06, scaleY: 1.5 }, { scaleX: 1, scaleY: 1, duration: STEPS.skillIn.dur, ease: STEPS.skillIn.ease, immediateRender: false }, STEPS.skillIn.at);
+  tl.fromTo(ring, { autoAlpha: 0.9, scale: 1 }, { autoAlpha: 0, scale: 1.35, duration: STEPS.ring.dur, ease: STEPS.ring.ease, immediateRender: false }, STEPS.ring.at);
 
-  step('digestOut', digest, { autoAlpha: 0 });
-  step('detailIn', detail, { autoAlpha: 1, y: 0 });
-  step('sectionsIn', sections, { opacity: 1, y: 0 });
-  step('acceptPress', accept, { scale: 0.94, yoyo: true, repeat: 1 });
-  step('acceptLabelOut', one('accept-label'), { autoAlpha: 0 });
-  step('accepted', one('accept-done'), { autoAlpha: 1 });
-  step('accepted', accept, { backgroundColor: '#0B6B45' });
-  step('helpedIn', helped, { opacity: 1, y: 0 });
-
-  step('detailOut', detail, { autoAlpha: 0 });
-  step('afterIn', after, { autoAlpha: 1, y: 0 });
-  step('afterItems', afterItems, { opacity: 1, y: 0 });
-  ping(PING_AT.after);
-  dotColor('dotWhite', DOT_GREEN, DOT_WHITE);
+  // 4 → 5: the week after. The pill stays as one more stroke of the field;
+  // 9 of the 11 come in green and flow into it, and the figure counts them
+  step('sessionsBack', sessions.filter((el) => !el.dataset.under), { x: 0, y: 0, scaleX: 1, autoAlpha: 0.5 });
+  step('warmIn', one('warm'), { autoAlpha: 1 });
+  const uses = repeats.slice(0, FUSED);
+  const loose = repeats.slice(FUSED);
+  tl.set(uses, { x: 0, y: 0, width: (_, el) => home.get(el).w, scaleX: 0.4 }, STEPS.usesIn.at);
+  step('usesIn', uses, { autoAlpha: 1, scaleX: 1 });
+  step('absorb', uses, { x: (_, el) => CENTER.x - home.get(el).x - home.get(el).w / 2, y: (_, el) => CENTER.y - SKILL.row / 2 - home.get(el).y, scaleX: 0.08, autoAlpha: 0 });
+  const arrive = STEPS.absorb.at + STEPS.absorb.dur;
+  const count = { n: 0 };
+  const show = () => {
+    const n = Math.floor(count.n);
+    fig.textContent = figText.replace(/^\d+/, n);
+    line.textContent = lineText.replace(/\d+/, n);
+  };
+  show();
+  tl.fromTo(count, { n: 0 }, { n: FUSED, duration: FUSED * STEPS.absorb.stagger, ease: 'none', onUpdate: show, immediateRender: false }, arrive - STEPS.absorb.stagger);
+  tl.set(loose, { autoAlpha: 1 }, STEPS.looseOut.at);
+  tl.set(loose.map((el) => el.firstChild), { backgroundColor: '#01A1E1', animationName: 'drift, pulse' }, STEPS.looseOut.at);
+  step('looseOut', loose, { x: 0, y: 0, width: (_, el) => home.get(el).w });
+  // Then the field stops moving; only the two loose ones still pulse
+  tl.set(sessions.map((el) => el.firstChild), { animationPlayState: 'paused' }, STEPS.still.at);
 
   // Holds the last frame until DURATION.
   tl.to({}, { duration: 0.01 }, DURATION - 0.01);
 
-  return { tl, idle };
+  return { tl, idle: [] };
 }

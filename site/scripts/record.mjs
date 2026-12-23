@@ -25,7 +25,7 @@ await page.goto('http://localhost:5198/en/');
 await page.waitForTimeout(1200);
 
 // Ease through each stop and hold so the viewer can read it.
-const stops = [0, 2.0, 4.0, 6.2, 8.0, 9.6, 10.8, 11.4];
+const stops = [0, 2.9, 5.6, 7.0, 8.6, 11.0, 11.4];
 for (const [i, s] of stops.entries()) {
   await page.evaluate(([from, to]) => new Promise((done) => {
     const max = document.getElementById('scroller').offsetHeight - innerHeight;

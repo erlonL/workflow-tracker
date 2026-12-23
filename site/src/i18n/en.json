@@ -1,129 +1,25 @@
 {
   "landing": {
-    "bar": {
-      "activities": "Activities",
-      "clock": "Sun 9:00"
-    },
-    "editor": {
-      "title": "api · Zed"
-    },
-    "chat": {
-      "title": "Your favorite agent (Claude) Code",
-      "you": "You",
-      "claude": "Your favorite agent (Claude)",
-      "ask1": "Add /orders/refund. Context first, Problem errors, a test, docs.",
-      "say1": "Done! I added the route, the handler, the schema and the test.",
-      "step1a": "● Edited routes.py, handlers.py, schemas.py · 4 files",
-      "step1b": "● Ran pytest · 12 passed",
-      "ask2": "You skipped docs/api.md again. Same rules as the last 10.",
-      "say2": "Sorry! Updating docs/api.md now.",
-      "step2a": "● Edited docs/api.md",
-      "step2b": "● Ran git commit · feat: add /orders/refund",
-      "reply": "Reply to Claude…"
-    },
-    "popup": {
-      "title": "Your week is ready",
-      "sub": "6 suggestions · Sun 9:00",
-      "review": "Review"
-    },
-    "kinds": {
-      "skill": "SKILL",
-      "optimization": "OPTIMIZATION",
-      "workflow": "WORKFLOW",
-      "angle": "NEW ANGLE"
-    },
-    "digest": {
-      "title": "Your week · Sun 9:00",
-      "count": "6 suggestions",
-      "fit": "Fits your week",
-      "source": "From 23 sessions across 4 repositories",
-      "rows": {
-        "1": {
-          "title": "Turn “add an endpoint” into a /endpoint skill",
-          "figure": "11 prompts"
-        },
-        "2": {
-          "title": "Say a change works only after the check",
-          "figure": "4 sessions"
-        },
-        "3": {
-          "title": "Keep settled decisions in CLAUDE.md",
-          "figure": "3 re-proposals"
-        },
-        "4": {
-          "title": "Finished work sat 2 days without a commit",
-          "figure": "2 days"
-        },
-        "5": {
-          "title": "Write release notes from your merged commits",
-          "figure": "6 prompts"
-        },
-        "6": {
-          "title": "Stop polling a long run with sleep",
-          "figure": "7 min polling"
-        }
-      }
-    },
-    "detail": {
-      "fit": "Fits your week",
-      "accept": "Accept",
-      "accepted": "Drafted",
-      "title": "A /endpoint skill for new endpoints",
-      "showedLabel": "What the week showed",
-      "showed": "You asked for a new endpoint 11 times. 6 commits left out docs/api.md.",
-      "sources": {
-        "1": "Zed · same 4 files, 11 times",
-        "2": "Claude · same prompt, 11 times",
-        "3": "Focus · docs open before 8"
-      },
-      "changeLabel": "Suggested change · .claude/skills/endpoint/SKILL.md",
-      "fixHead": "  ---",
-      "fixLine1": "+ name: endpoint",
-      "fixLine2": "+ description: route, handler, schema, test, docs/api.md entry",
-      "helpedLabel": "How you will tell it helped",
-      "helped": "Fewer endpoint prompts, and docs/api.md in every endpoint commit."
-    },
-    "after": {
-      "label": "Next week",
-      "line": "/endpoint used in 9 of 11 requests.",
-      "tiles": {
-        "followed": {
-          "name": "FOLLOWED",
-          "figure": "9 of 11",
-          "detail": "requests used /endpoint"
-        },
-        "problem": {
-          "name": "THE PROBLEM",
-          "figure": "0 of 11",
-          "detail": "commits missing docs/api.md (was 6)"
-        }
-      },
-      "note": "Counted from Git and your transcripts, not estimated."
-    },
-    "caps": {
+    "scenes": {
       "1": {
-        "h": "Every Sunday, your week comes back as suggestions.",
-        "p": "A small dot in your top bar reads your week in Zed, window focus and coding-agent sessions, and points at what repeats."
+        "fig": "11×",
+        "h": "The same request, eleven times in one week."
       },
       "2": {
-        "h": "A green popup, once a week.",
-        "p": "Sunday 9:00. Six suggestions, ready when you are."
+        "fig": "Sun 9:00",
+        "h": "Every Sunday, your week comes back as suggestions."
       },
       "3": {
-        "h": "Skills, fixes, workflow changes, new angles.",
-        "p": "Each suggestion cites the sessions behind it."
+        "fig": "6",
+        "h": "Six suggestions. One fits."
       },
       "4": {
-        "h": "One pattern, three sources.",
-        "p": "Zed: 11 endpoints, the same four files, never docs/api.md. Claude Code: the same prompt, 11 times. Focus: the docs open before 8."
+        "fig": "11 → 1",
+        "h": "You accept; eleven requests become one skill."
       },
       "5": {
-        "h": "You decide. It only drafts.",
-        "p": "Accepting stages a draft. You approve it at the terminal; nothing is applied for you."
-      },
-      "6": {
-        "h": "Then it counts whether it held.",
-        "p": "Next week: /endpoint used in 9 of 11 requests; docs/api.md missing in 0 (was 6 of 11)."
+        "fig": "9×",
+        "h": "The /endpoint skill handled 9 requests the next week, without you repeating the context."
       }
     }
   }
