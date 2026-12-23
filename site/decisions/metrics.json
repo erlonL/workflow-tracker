@@ -6,8 +6,8 @@
         "total": 77
       },
       "after": {
-        "followed": 135,
-        "total": 135
+        "followed": 139,
+        "total": 139
       },
       "days": [
         {
@@ -64,13 +64,18 @@
           "date": "2026-12-21",
           "followed": 25,
           "total": 25
+        },
+        {
+          "date": "2026-12-22",
+          "followed": 4,
+          "total": 4
         }
       ],
       "tokens": {
         "before": 27419,
-        "after": 21307,
+        "after": 25768,
         "nBefore": 11,
-        "nAfter": 67
+        "nAfter": 71
       }
     },
     "define-repositories-seen": {
@@ -90,8 +95,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 668,
-        "total": 668
+        "followed": 689,
+        "total": 689
       },
       "days": [
         {
@@ -138,6 +143,11 @@
           "date": "2026-12-21",
           "followed": 127,
           "total": 127
+        },
+        {
+          "date": "2026-12-22",
+          "followed": 21,
+          "total": 21
         }
       ]
     },
@@ -147,8 +157,8 @@
         "total": 49
       },
       "after": {
-        "followed": 210,
-        "total": 210
+        "followed": 222,
+        "total": 222
       },
       "days": [
         {
@@ -205,6 +215,11 @@
           "date": "2026-12-21",
           "followed": 29,
           "total": 29
+        },
+        {
+          "date": "2026-12-22",
+          "followed": 12,
+          "total": 12
         }
       ]
     },
@@ -214,25 +229,30 @@
         "total": 51
       },
       "after": {
-        "followed": 6,
-        "total": 8
+        "followed": 14,
+        "total": 18
       },
       "days": [
         {
           "date": "2026-12-21",
           "followed": 6,
           "total": 8
+        },
+        {
+          "date": "2026-12-22",
+          "followed": 8,
+          "total": 10
         }
       ],
       "tokens": {
         "before": 55254,
-        "after": 69133,
+        "after": 48270,
         "nBefore": 51,
-        "nAfter": 8
+        "nAfter": 18
       },
       "skill": {
-        "uses": 6,
-        "tokens": 158309
+        "uses": 14,
+        "tokens": 482197
       }
     },
     "settled-decisions-in-instructions-file": {
@@ -324,7 +344,7 @@
         "before": null,
         "after": null,
         "nBefore": 0,
-        "nAfter": 121
+        "nAfter": 122
       }
     },
     "verify-before-done": {
@@ -339,9 +359,9 @@
       "days": [],
       "tokens": {
         "before": 14164,
-        "after": 26627,
+        "after": 27085,
         "nBefore": 81,
-        "nAfter": 142
+        "nAfter": 146
       }
     },
     "visual-checks-without-source-edits": {
