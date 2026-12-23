@@ -14,9 +14,15 @@ The tracker has two outputs: the public site and the local install. Neither need
 
 Rollback: revert the commit and push. Pages redeploys the previous content.
 
+In `site/`, `npm run dev` previews the site and `npm run record` regenerates the README animation.
+
 ## Decision metrics
 
-The daily run (`workflow-tracker decisions --publish`) commits `site/decisions/metrics.json` alone and pushes it to `main`, which deploys the site. It publishes nothing, and says why in the journal, when the checkout is on another branch, is behind `origin/main`, or has an unpushed commit of yours. A failed push is tried again on the next run. These commits carry a `Decisions-Publish` trailer and are left out of the commit measure.
+The daily run (`workflow-tracker decisions --publish`) commits `site/decisions/metrics.json` and the decisions table in `README.md`, and nothing else, and pushes them to `main`, which deploys the site. It publishes nothing, and says why in the journal, when the checkout is on another branch, is behind `origin/main`, or has an unpushed commit of yours. A failed push is tried again on the next run. These commits carry a `Decisions-Publish` trailer and are left out of the commit measure.
+
+The table sits between the `<!-- decisions:start -->` and `<!-- decisions:end -->` comments of `README.md`; `workflow-tracker decisions readme` rewrites it without committing. A README with uncommitted changes outside those comments is left alone, and only `metrics.json` is published.
+
+The table has up to three rows, and a decision fills one only: the latest accepted; the biggest drop in tokens, time or commands (or else the most used skill); and the latest skill.
 
 The run commits under your git hooks, with the `PATH` of the systemd user manager. A hook that needs a tool outside that `PATH` (Node installed through nvm, for example) needs a drop-in at `~/.config/systemd/user/workflow-tracker-decisions.service.d/path.conf`:
 
@@ -29,4 +35,4 @@ Then run `systemctl --user daemon-reload`.
 
 ## Local install
 
-`make install` builds `bin/workflow-tracker` and runs `workflow-tracker install` (see the README). `workflow-tracker uninstall` removes what it placed and keeps the data. Neither is part of CI.
+`make install` builds `bin/workflow-tracker` and runs `workflow-tracker install` (see [installing.md](installing.md)). `workflow-tracker uninstall` removes what it placed and keeps the data. Neither is part of CI.
