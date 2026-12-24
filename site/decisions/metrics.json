@@ -6,8 +6,8 @@
         "total": 77
       },
       "after": {
-        "followed": 143,
-        "total": 143
+        "followed": 151,
+        "total": 151
       },
       "days": [
         {
@@ -72,15 +72,15 @@
         },
         {
           "date": "2026-12-23",
-          "followed": 1,
-          "total": 1
+          "followed": 9,
+          "total": 9
         }
       ],
       "gain": {
         "kind": "retries",
         "n": {
-          "commits": 115,
-          "rejected": 11
+          "commits": 120,
+          "rejected": 12
         }
       }
     },
@@ -101,8 +101,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 704,
-        "total": 704
+        "followed": 740,
+        "total": 740
       },
       "days": [
         {
@@ -157,8 +157,8 @@
         },
         {
           "date": "2026-12-23",
-          "followed": 4,
-          "total": 4
+          "followed": 40,
+          "total": 40
         }
       ]
     },
@@ -168,8 +168,8 @@
         "total": 49
       },
       "after": {
-        "followed": 234,
-        "total": 234
+        "followed": 260,
+        "total": 260
       },
       "days": [
         {
@@ -234,8 +234,8 @@
         },
         {
           "date": "2026-12-23",
-          "followed": 3,
-          "total": 3
+          "followed": 29,
+          "total": 29
         }
       ]
     },
@@ -245,8 +245,8 @@
         "total": 47
       },
       "after": {
-        "followed": 6,
-        "total": 6
+        "followed": 14,
+        "total": 15
       },
       "days": [
         {
@@ -258,22 +258,27 @@
           "date": "2026-12-22",
           "followed": 5,
           "total": 5
+        },
+        {
+          "date": "2026-12-23",
+          "followed": 8,
+          "total": 9
         }
       ],
       "gain": {
         "kind": "capture",
         "n": {
-          "failAfter": 3,
+          "failAfter": 6,
           "failBefore": 15,
-          "nAfter": 33,
+          "nAfter": 43,
           "nBefore": 32,
           "secAfter": 18,
           "secBefore": 48
         }
       },
       "skill": {
-        "uses": 20,
-        "tokens": 542090
+        "uses": 28,
+        "tokens": 678832
       }
     },
     "settled-decisions-in-instructions-file": {
@@ -294,13 +299,18 @@
       },
       "after": {
         "followed": 1,
-        "total": 3
+        "total": 5
       },
       "days": [
         {
           "date": "2026-12-21",
           "followed": 1,
           "total": 3
+        },
+        {
+          "date": "2026-12-23",
+          "followed": 0,
+          "total": 2
         }
       ],
       "gain": {
@@ -310,14 +320,14 @@
           "callsBefore": 5,
           "failAfter": 1,
           "failBefore": 5,
-          "nAfter": 3,
+          "nAfter": 5,
           "nBefore": 19
         },
         "verdict": "few"
       },
       "skill": {
-        "uses": 1,
-        "tokens": 3605
+        "uses": 2,
+        "tokens": 19050
       }
     },
     "site-copy-figures-and-fixes": {
@@ -380,12 +390,12 @@
     },
     "verify-before-done": {
       "before": {
-        "followed": 27,
-        "total": 48
+        "followed": 32,
+        "total": 60
       },
       "after": {
-        "followed": 39,
-        "total": 53
+        "followed": 47,
+        "total": 63
       },
       "days": [
         {
@@ -422,18 +432,22 @@
           "date": "2026-12-22",
           "followed": 5,
           "total": 8
+        },
+        {
+          "date": "2026-12-23",
+          "followed": 8,
+          "total": 10
         }
       ],
       "gain": {
         "kind": "tokens",
         "n": {
-          "nWith": 240,
-          "nWithout": 196,
-          "with": 15710,
-          "without": 14400
+          "nWith": 263,
+          "nWithout": 237,
+          "with": 15179,
+          "without": 15820
         },
-        "verdict": "chance",
-        "followedChance": true
+        "verdict": "chance"
       }
     },
     "visual-checks-without-source-edits": {
@@ -448,5 +462,5 @@
       "days": []
     }
   },
-  "measured": "2026-12-23"
+  "measured": "2026-12-24"
 }

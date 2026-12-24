@@ -15,10 +15,10 @@
 | | Decision | Result |
 | --- | --- | --- |
 | Latest | [Say where 'repositories seen' comes from](https://erlonl.github.io/workflow-tracker/en/decisions/#define-repositories-seen) | Not measured |
-| Biggest change | [Screenshot every UI edit before calling it done](https://erlonl.github.io/workflow-tracker/en/decisions/#screenshot-after-ui-edits) | First screenshot in 18 s, down from 48 s. Skill used 20 times |
-| Latest skill | [One ship skill from branch check to CI watch](https://erlonl.github.io/workflow-tracker/en/decisions/#ship-skill-for-branch-to-pr) | Followed 1 of 3 times, too few to tell. Skill used once |
+| Biggest change | [Screenshot every UI edit before calling it done](https://erlonl.github.io/workflow-tracker/en/decisions/#screenshot-after-ui-edits) | First screenshot in 18 s, down from 48 s. Skill used 28 times |
+| Latest skill | [One ship skill from branch check to CI watch](https://erlonl.github.io/workflow-tracker/en/decisions/#ship-skill-for-branch-to-pr) | Followed 1 of 5 times, too few to tell. Skill used 2 times |
 
-<sub>Updated at 2026-12-23</sub>
+<sub>Updated at 2026-12-24</sub>
 <!-- decisions:end -->
 
 ## How it works
