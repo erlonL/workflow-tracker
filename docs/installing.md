@@ -20,13 +20,18 @@ make install
 
 ## Panel icon
 
-The extension adds a dot to the top bar. Click it to open the newest `report.md` in your default markdown handler.
+The extension adds a dot to the top bar. Click it for a menu:
+
+- `Open latest report` opens the newest `report.md` in your default markdown handler.
+- `Analyze…` opens a window to pick sessions or a week, set the parameters and run an analysis now. The result is added to the newest report ([spec 006](../specs/006-analyze-window.md)). It needs `gjs` with GTK 4 and libadwaita, and `workflow-tracker` in `~/.local/bin` (or `$WORKFLOW_TRACKER_BIN`).
+- A last line shows the time of the latest report, or `Analyzing…`.
 
 | Icon | Meaning |
 | --- | --- |
 | White dot | Nothing new |
+| Amber dot | An analysis is running |
 | Blue dot | A sync is running |
-| Green dot | An analysis you have not opened (clicking clears it) |
+| Green dot | An analysis you have not opened (opening the report clears it) |
 | Warning sign | Writing the focus file failed |
 
 ## Uninstall

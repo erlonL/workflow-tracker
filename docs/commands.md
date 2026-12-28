@@ -12,7 +12,7 @@ Shows the last sync, the newest focus and transcript activity, the Trace2 wiring
 
 Ingests the focus and Trace2 files and copies the transcripts.
 
-### `analyze [--since DATE] [--until DATE] [--parallel N] [--all] [--no-workflow]`
+### `analyze [--since DATE] [--until DATE] [--parallel N] [--all] [--no-workflow] [--session ID]... [--min-messages N] [--append]`
 
 Runs the analysis and writes `report.md`.
 
@@ -21,7 +21,14 @@ Runs the analysis and writes `report.md`.
 - `--model` and `--effort` apply to the retros, `--synth-model` and `--synth-effort` to the sub-runs and the merge.
 - It also writes `workflow.md`, on how the days ran and which skills and practices to develop. Its inputs are `profile.md` in the data directory, an inventory of your skills, hooks and instruction files, a text timeline, the retros and the last four runs. `--no-workflow` skips it. `report.md` does not depend on it.
 - `run.json` records the duration, model and input size of every step. Each step is also printed to stderr (the journal).
+- `--session ID` (repeatable) analyzes only those sessions. The window then starts at the earliest of them, and a covered session is still left out unless `--all` is set. `--min-messages N` sets the fewest user messages a session needs for a retro (default 4).
+- `--append` extends the newest report instead of writing a new one: its suggestions keep their numbers, and the findings of this run are added. The run still has its own directory, and `run.json` records `appended_to`. The window behind the top bar dot runs this ([spec 006](../specs/006-analyze-window.md)).
+- While it runs, the file `analyzing` in the data directory holds the process ID.
 - The timeline of the window goes to `reports/<run-id>/timeline.html` and `timelines/latest.html` under the data directory.
+
+### `sessions [--since DATE] [--until DATE] [--min-messages N]`
+
+Prints the sessions that overlap the window (default the last 7 days) as JSON: ID, project, start, end, user messages, `valid` (enough messages for a retro) and `covered_by` (the run that analyzed the session at its current transcript, or empty). It writes nothing. The analyze window reads it.
 
 ### `timeline [--since DATE] [--until DATE] [--gap DURATION] [--out FILE]`
 
