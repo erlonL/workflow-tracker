@@ -23,7 +23,7 @@ make install
 The extension adds a dot to the top bar. Click it for a menu:
 
 - `Open latest report` opens the newest `report.md` in your default markdown handler.
-- `Analyze…` opens a window to pick sessions or a week, set the parameters and run an analysis now. The result is added to the newest report ([spec 006](../specs/006-analyze-window.md)). It needs `gjs` with GTK 4 and libadwaita, and `workflow-tracker` in `~/.local/bin` (or `$WORKFLOW_TRACKER_BIN`).
+- `Analyze…` opens a window to pick sessions or a week, set the parameters and run an analysis now. The result is added to the newest report ([spec 006](../specs/006-analyze-window.md)). It needs `gjs` with GTK 4 and libadwaita, and `workflow-tracker` in `~/.local/bin` (or `$WORKFLOW_TRACKER_BIN`). Its Timeline page also needs WebKitGTK 6.0 (`gir1.2-webkit-6.0` on Debian and Ubuntu); without it the window has no Timeline page and works as before.
 - A last line shows the time of the latest report, or `Analyzing…`.
 
 | Icon | Meaning |

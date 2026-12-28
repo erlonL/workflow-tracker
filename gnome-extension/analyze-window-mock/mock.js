@@ -32,6 +32,23 @@ const SCENARIOS = {
   empty: 'Empty week',
 };
 
+// Dev-only: open the Timeline page in one of its states.
+const TL_STATES = { loaded: 'Loaded', loading: 'Loading', failed: 'Failed' };
+function setTimelineState(name) {
+  clearTimeout(tlTimer);
+  state.page = 'timeline';
+  state.tlFail = name === 'failed';
+  state.tlWeek = null;
+  if (name === 'loading') {
+    state.tl = 'loading';
+    state.tlWeek = dateKey(state.weekStart); // stays until the dev picks another state
+    renderTimeline();
+  } else {
+    ensureTimeline();
+  }
+  document.querySelectorAll('#dev button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === name));
+}
+
 const state = {
   weekStart: mondayOf(NOW),
   min: 4,
@@ -41,6 +58,10 @@ const state = {
   sessions: [],
   checks: new Map(), // session ID -> boolean
   expanded: new Set(), // day keys whose fold is open
+  page: 'sessions', // _pages.visible_child_name
+  tl: 'view', // _tlStack.visible_child_name: loading | view | error
+  tlWeek: null, // _tlWeek, the week the timeline page shows
+  tlFail: false, // dev only: make the timeline command fail
 };
 
 const FOLD_AFTER = 3; // sessions shown per day before the rest fold
@@ -72,11 +93,11 @@ function selectDay(list) {
   render();
 }
 
-function levelClass(done, max) {
+function levelClass(done) {
   // GtkLevelBar offsets are absolute values: low 0.25, high 0.75, full 1.0.
-  if (done >= 1) return 'full';
-  if (done < 0.25 || max === 0) return 'low';
-  return '';
+  // Counts are whole numbers, so only a value of exactly 1 lands on "full"
+  // (green); 0 is empty and 2 or more is past every offset (the accent).
+  return done === 1 ? 'full' : '';
 }
 
 function render() {
@@ -85,6 +106,7 @@ function render() {
   $('next').disabled = !(start < mondayOf(NOW));
   $('week-label').textContent = `Week of ${dayLabel(start)} – ${dayLabel(addDays(end, -1))}`;
   $('form').classList.toggle('insensitive', running());
+  $('weekbar').classList.toggle('insensitive', running()); // _setBusy
 
   const byDay = new Map();
   for (let i = 0; i < 7; i++) byDay.set(dateKey(addDays(start, i)), []);
@@ -111,7 +133,7 @@ function render() {
     const max = Math.max(valid.length, 1);
     col.innerHTML = `
       <span class="day" data-gtk="Gtk.Label (caption-heading)" data-gjs="_render: strip day label">${DAYS[day.getDay()]} ${day.getDate()}</span>
-      <span class="levelbar" data-day="${dateKey(day)}" role="progressbar" data-gtk="Gtk.LevelBar" data-gjs="_render: strip level bar"><i class="${levelClass(done.length, valid.length)}" style="width:${(done.length / max) * 100}%"></i></span>
+      <span class="levelbar" data-day="${dateKey(day)}" role="progressbar" data-gtk="Gtk.LevelBar" data-gjs="_render: strip level bar"><i class="${levelClass(done.length)}" style="width:${(done.length / max) * 100}%"></i></span>
       <span class="count" data-gtk="Gtk.Label (caption, dim-label)" data-gjs="_render: strip count">${valid.length ? `${done.length} of ${valid.length}` : '·'}</span>`;
     col.onclick = () => selectDay(list);
     strip.append(col);
@@ -170,7 +192,7 @@ function render() {
       const folded = sessions.slice(FOLD_AFTER);
       const ticked = folded.filter(s => state.checks.get(s.id)).length;
       const label = open ? 'Show fewer' : `${ticked}/${folded.length} sessions selected`;
-      more.innerHTML = `<span class="text"><span class="row-title">${label}</span></span><span class="chevron">${open ? '▴' : '▾'}</span>`;
+      more.innerHTML = `<span class="text"><span class="row-title">${label}</span></span><span class="chevron${open ? ' up' : ''}"></span>`;
       more.onclick = () => {
         if (open) state.expanded.delete(k); else state.expanded.add(k);
         render();
@@ -181,7 +203,119 @@ function render() {
   }
   renderOptions();
   refreshButton();
+  renderTimeline();
 }
+
+// ---- Timeline page -------------------------------------------------------
+// The page below is a stand-in for the file "workflow-tracker timeline" writes
+// (spec 004). The window does not draw it: _ensureTimeline runs the command and
+// WebKit loads the file. What the window adds is the click and the colours.
+
+const PALETTE = ['#2f6fdf', '#d9622b', '#2a9d6f', '#9b4fd0', '#c23a63', '#a3891c'];
+const DAY_W = 190;
+const TRACK_H = 11;
+const LANE_H = 62;
+
+function timelineHtml() {
+  const start = state.weekStart;
+  const lanes = [];
+  for (const s of [...state.sessions].sort((a, b) => a.start - b.start)) {
+    const name = s.project || 'unassigned';
+    if (!lanes.includes(name)) lanes.push(name);
+  }
+  const x = d => {
+    const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - start) / 864e5);
+    const h = d.getHours() + d.getMinutes() / 60;
+    return 8 + day * DAY_W + ((Math.min(Math.max(h, 8), 22) - 8) / 14) * (DAY_W - 16);
+  };
+  const width = 7 * DAY_W + 16;
+  const height = 24 + lanes.length * LANE_H;
+  const laneY = i => 24 + i * LANE_H + 22;
+  let svg = '';
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(start, i);
+    svg += `<line class="day" x1="${8 + i * DAY_W}" x2="${8 + i * DAY_W}" y1="0" y2="${height}"/><text class="dayl" x="${12 + i * DAY_W}" y="14">${esc(dayLabel(day))}</text>`;
+  }
+  lanes.forEach((name, i) => {
+    svg += `<line class="lane" stroke="${PALETTE[i % PALETTE.length]}" x1="0" x2="${width}" y1="${laneY(i)}" y2="${laneY(i)}"/>`;
+  });
+  // Overlapping sessions of one lane stack in parallel tracks.
+  const ends = lanes.map(() => []);
+  for (const s of [...state.sessions].sort((a, b) => a.start - b.start)) {
+    const li = lanes.indexOf(s.project || 'unassigned');
+    let t = ends[li].findIndex(e => e <= s.start);
+    if (t < 0) t = ends[li].length;
+    ends[li][t] = s.end;
+    const ly = laneY(li), ty = ly + (t + 1) * TRACK_H;
+    const x1 = x(s.start), x2 = Math.max(x(s.end), x1 + 12);
+    const c = PALETTE[li % PALETTE.length];
+    const cls = state.checks.get(s.id) ? ' wt-picked' : s.covered_by ? ' wt-done' : !s.valid ? ' wt-short' : '';
+    const t1 = `<title>s-claude-${s.id}\n${clock(s.start)} – ${clock(s.end)}\n${s.user_messages} user messages${tip(s) ? '\n' + esc(tip(s)) : ''}</title>`;
+    svg += `<path class="sess${cls}" data-id="s-claude-${s.id}" stroke="${c}" d="M${x1} ${ly} C${x1 + 5} ${ly} ${x1 + 1} ${ty} ${x1 + 6} ${ty} L${x2 - 6} ${ty} C${x2 - 1} ${ty} ${x2 - 5} ${ly} ${x2} ${ly}">${t1}</path>`;
+    svg += `<line class="run${cls}" data-session="s-claude-${s.id}" stroke="${c}" x1="${x1}" x2="${x2}" y1="${ty}" y2="${ty}">${t1}</line>`;
+  }
+  const labels = lanes.map((name, i) =>
+    `<div class="ll" style="top:${24 + i * LANE_H}px;height:${LANE_H}px"><span style="background:${PALETTE[i % PALETTE.length]}"></span>${esc(name)}</div>`).join('');
+  return `<h1>Workflow timeline</h1>
+    <div class="meta">${dateKey(start)} → ${dateKey(addDays(start, 7))} · ${lanes.length} lanes · ${state.sessions.length} sessions</div>
+    <div class="wrap"><div class="labels" style="height:${height}px">${labels}</div>
+    <div class="tscroll"><svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svg}</svg></div></div>
+    <h2>Blocks</h2><p class="more">The blocks table, as the page draws it.</p>`;
+}
+
+function renderTimeline() {
+  const onTl = state.page === 'timeline';
+  $('page-sessions').hidden = onTl;
+  $('page-timeline').hidden = !onTl;
+  $('tab-sessions').classList.toggle('on', !onTl);
+  $('tab-timeline').classList.toggle('on', onTl);
+  $('tab-sessions').setAttribute('aria-selected', String(!onTl));
+  $('tab-timeline').setAttribute('aria-selected', String(onTl));
+  for (const k of ['loading', 'view', 'error']) $(`tl-${k}`).hidden = state.tl !== k;
+  if (onTl && state.tl === 'view') {
+    const view = $('tl-view');
+    const left = view.scrollLeft, top = view.scrollTop;
+    view.innerHTML = timelineHtml();
+    view.scrollLeft = left;
+    view.scrollTop = top;
+  }
+  if (!onTl) $('weekbar').classList.remove('raised');
+  else syncEdges();
+}
+
+// _ensureTimeline: once per week, when its page is open. The mock waits a
+// moment where the real command takes a few seconds.
+let tlTimer = null;
+function ensureTimeline(force = false) {
+  const key = dateKey(state.weekStart);
+  if (state.page !== 'timeline' || (!force && state.tlWeek === key)) return;
+  state.tlWeek = key;
+  state.tl = 'loading';
+  clearTimeout(tlTimer);
+  tlTimer = setTimeout(() => {
+    if (state.tlFail) {
+      state.tlWeek = null;
+      $('tl-error-text').textContent = 'timeline failed';
+      state.tl = 'error';
+    } else {
+      state.tl = 'view';
+    }
+    renderTimeline();
+  }, 700);
+  renderTimeline();
+}
+
+// A click on a session branch ticks or unticks its row. It does nothing while
+// an analysis runs, like the rest of the form.
+$('tl-view').addEventListener('click', e => {
+  const el = e.target.closest('.sess[data-id^="s-"], .run[data-session]');
+  if (!el || running()) return;
+  const id = /^s-[^-]+-(.+)$/.exec(el.dataset.id || el.dataset.session)[1];
+  if (state.checks.has(id)) { state.checks.set(id, !state.checks.get(id)); render(); }
+});
+$('tl-retry').onclick = () => { state.tlWeek = null; ensureTimeline(); };
+for (const tab of [$('tab-sessions'), $('tab-timeline')])
+  tab.onclick = () => { state.page = tab.dataset.page; renderTimeline(); ensureTimeline(); };
 
 function spinRow(title, subtitleText, key, min, max, field) {
   return `<div class="row" data-gtk="Adw.SpinRow" data-gjs="${field}"><span class="text"><span class="row-title">${title}</span>${subtitleText ? `<span class="row-subtitle">${subtitleText}</span>` : ''}</span>
@@ -264,14 +398,34 @@ function setScenario(name) {
   else render();
 }
 
-$('prev').onclick = () => { state.weekStart = addDays(state.weekStart, -7); load(); };
-$('next').onclick = () => { state.weekStart = addDays(state.weekStart, 7); load(); };
-$('this-week').onclick = () => { state.weekStart = mondayOf(NOW); load(); };
+// Adw.ToolbarView draws an edge under the header bar and over the bottom bar
+// only while the content scrolls beneath them.
+const scroller = document.querySelector('.scroller');
+function syncEdges() {
+  // The edge sits under the last top bar (the week bar), and only on the
+  // sessions page: the web view does not scroll under it.
+  $('weekbar').classList.toggle('raised', state.page === 'sessions' && scroller.scrollTop > 0);
+  document.querySelector('.bottombar').classList.toggle('raised', scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1);
+}
+scroller.addEventListener('scroll', syncEdges);
+new ResizeObserver(syncEdges).observe(document.querySelector('.page'));
+
+$('prev').onclick = () => { state.weekStart = addDays(state.weekStart, -7); load(); ensureTimeline(); };
+$('next').onclick = () => { state.weekStart = addDays(state.weekStart, 7); load(); ensureTimeline(); };
+$('this-week').onclick = () => { state.weekStart = mondayOf(NOW); load(); ensureTimeline(); };
 $('run').onclick = () => setScenario(running() ? 'cancelled' : 'running');
 
 $('dev').innerHTML = '<span class="label">State</span>' +
-  Object.entries(SCENARIOS).map(([k, v]) => `<button data-s="${k}">${v}</button>`).join('');
-$('dev').onclick = e => { if (e.target.dataset.s) setScenario(e.target.dataset.s); };
+  Object.entries(SCENARIOS).map(([k, v]) => `<button data-s="${k}">${v}</button>`).join('') +
+  '<span class="label">Timeline page</span>' +
+  Object.entries(TL_STATES).map(([k, v]) => `<button data-t="${k}">${v}</button>`).join('');
+$('dev').onclick = e => {
+  if (e.target.dataset.s) setScenario(e.target.dataset.s);
+  if (e.target.dataset.t) setTimelineState(e.target.dataset.t);
+};
 
 setScenario('idle');
 first = false;
+// Dev: open straight on a Timeline state, e.g. index.html#failed
+const HASH_STATES = { timeline: 'loaded', loading: 'loading', failed: 'failed' };
+if (HASH_STATES[location.hash.slice(1)]) setTimelineState(HASH_STATES[location.hash.slice(1)]);

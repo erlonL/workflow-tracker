@@ -6,7 +6,7 @@
 
 ## Overview
 
-The top bar dot opens a menu. One item opens a window in which the author picks sessions or a whole week, sets the analysis parameters and runs `analyze` now. The findings are added to the newest report. The window only calls the CLI, so each desktop needs a thin shell and no analysis code.
+The top bar dot opens a menu. One item opens a window in which the author picks sessions or a whole week, sets the analysis parameters and runs `analyze` now. The findings are added to the newest report. A second page of the window shows the week's timeline ([spec 004](./004-timeline.md)) and lets the author tick sessions on it. The window only calls the CLI, so each desktop needs a thin shell and no analysis or drawing code.
 
 ## Problem Statement
 
@@ -25,6 +25,7 @@ The top bar dot opens a menu. One item opens a window in which the author picks 
 ## Non-Goals
 
 - Changing the covered-sessions rule or the retro key (spec 005). The window adds an explicit override, the existing `--all`.
+- Drawing the timeline in the window's own code. The page comes from `workflow-tracker timeline` and a web view shows it.
 - Reviewing the report in the window. The report opens in the default markdown handler, as before.
 - Changing the weekly timer. It keeps writing a report per run.
 - A macOS shell. It is a follow-up that reuses the commands below.
@@ -51,7 +52,13 @@ One window with three states.
 - **Running.** The list and options are read-only, the log of `analyze` (its stderr) shows, and the button is `Cancel`.
 - **Done.** A banner `Added N suggestions to report <id>` with `Open report`, or the failure with the run ID. The coverage strip refreshes.
 
-On GNOME the window is GTK 4 and libadwaita in GJS, started by the extension as a separate process. The extension cannot host GTK 4.
+A `Sessions | Timeline` switcher in the header bar chooses the page. The week selector, the banner and the button are shared by both pages.
+
+- **Timeline page.** The page `workflow-tracker timeline --since MONDAY --until NEXT-MONDAY` draws for the week shown, in a web view. It loads when the page is first opened and again when the week changes. While it draws a spinner shows; if the command fails the page shows the error and `Retry`. The page keeps its own hover tooltips and its Clusters view.
+- **Ticking on the page.** A click on a session branch ticks or unticks that session's row, with the same rules as the list. While an analysis runs the click does nothing. The window draws the state back onto the page: ticked sessions are blue and thicker, analyzed ones green, too-short ones dimmed, and the tooltip of an analyzed or too-short session gives the reason, as the list does.
+- **No web view library.** Without WebKitGTK 6.0 the switcher is not shown and the window is the Sessions page only.
+
+On GNOME the window is GTK 4 and libadwaita in GJS, started by the extension as a separate process. The extension cannot host GTK 4. The web view is WebKitGTK 6.0. It runs the timeline page's own script, plus one script the window injects for the click and the colors. It may open only that file; a link out is opened in the default browser.
 
 ## Detailed Implementation Plan
 
@@ -64,7 +71,7 @@ On GNOME the window is GTK 4 and libadwaita in GJS, started by the extension as 
 
 - Tests for `--session` (selection beyond the window, the covered rule, an unknown ID), `--min-messages`, `--append` (previous report in the merge prompt, earlier citations not flagged, `appended_to`, unchanged report when nothing is new, plain run when none exists), `sessions` and the `analyzing` file.
 - `sessions` on the real archive for a week, compared with the `covered` lists of the runs.
-- The window opened against a data directory with fixtures, in each of its three states.
+- The window opened against a data directory with fixtures, in each of its three states, on both pages. On the Timeline page: a click on a branch ticks its row, a ticked row marks its branch, the click is ignored while running, the failed state shows `Retry`, and without the WebKit typelib the window has no switcher.
 
 ## Risks & Mitigations
 
@@ -85,3 +92,4 @@ On GNOME the window is GTK 4 and libadwaita in GJS, started by the extension as 
 1. **Reverses the earlier "no desktop window" choice.** [The result review decision](../docs/research/analysis-execution.md#result-review-decision) selected Markdown reports and did not select a desktop window for reviewing results. This window starts analyses and does not show results, so the reports stay Markdown.
 2. **A shell for each desktop over the CLI**, not a toolkit shared across desktops. The Go program stays free of CGO.
 3. **`sessions` prints JSON only.** Each shell parses it.
+4. **The timeline is shown by a web view over the existing page**, not redrawn in GTK. The page already carries the record ID of every session, so the shell only needs a click handler and some colors. The solid activity runs of a session carry `data-session` (the record ID) so the visible part of a branch is clickable; `data-id` stays unique per record, as spec 004 requires.

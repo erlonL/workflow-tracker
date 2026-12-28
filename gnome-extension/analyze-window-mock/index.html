@@ -16,28 +16,47 @@
   <main class="stage">
     <div class="window" id="window" data-gtk="Adw.ApplicationWindow" data-gjs="_window (constructor)">
       <header class="headerbar" data-gtk="Adw.HeaderBar" data-gjs="constructor: toolbar.add_top_bar">
-        <h1 class="title" data-gtk="Adw.WindowTitle" data-gjs="_window title property, set in the constructor">Analyze</h1>
-        <button class="circular flat window-close" tabindex="-1" aria-label="Close">✕</button>
+        <div class="switcher" role="tablist" data-gtk="Adw.ViewSwitcher (WIDE)" data-gjs="constructor: header.set_title_widget, replaces the title when WebKit is present (without it the header shows the title 'Analyze' and no switcher)">
+          <button class="on" id="tab-sessions" role="tab" data-page="sessions" data-gtk="Adw.ViewSwitcher tab" data-gjs="constructor: _pages.add_titled_with_icon 'sessions'"><span class="icon list"></span>Sessions</button>
+          <button id="tab-timeline" role="tab" data-page="timeline" data-gtk="Adw.ViewSwitcher tab" data-gjs="constructor: _pages.add_titled_with_icon 'timeline'; notify::visible-child-name calls _ensureTimeline"><span class="icon doc"></span>Timeline</button>
+        </div>
+        <div class="window-controls" data-gtk="Adw.HeaderBar window controls" data-gjs="Adw.HeaderBar default (layout ':minimize,maximize,close')">
+          <button class="circular minimize" tabindex="-1" aria-label="Minimize"></button>
+          <button class="circular maximize" tabindex="-1" aria-label="Maximize"></button>
+          <button class="circular window-close" tabindex="-1" aria-label="Close"></button>
+        </div>
       </header>
       <div class="banner" id="banner" role="status" hidden data-gtk="Adw.Banner" data-gjs="_banner, _showBanner (here: hidden = revealed false)">
         <span class="banner-title" id="banner-title"></span>
         <button class="banner-button" id="banner-button" hidden data-gtk="Adw.Banner button" data-gjs="_banner button-clicked, openReport">Open report</button>
       </div>
-      <div class="scroller" data-gtk="Gtk.ScrolledWindow" data-gjs="constructor: toolbar.set_content">
+      <div class="weekbar" id="weekbar" data-gtk="Gtk.Box" data-gjs="_buildWeekBar returns it, _weekBar; constructor: toolbar.add_top_bar; _setBusy sets sensitive (here: .insensitive)">
+        <button id="prev" aria-label="Previous week" data-gtk="Gtk.Button (go-previous-symbolic)" data-gjs="_prev, _moveWeek(-7)"></button>
+        <span class="heading week-label" id="week-label" data-gtk="Gtk.Label (heading)" data-gjs="_weekLabel, set in _load"></span>
+        <button id="next" aria-label="Next week" data-gtk="Gtk.Button (go-next-symbolic)" data-gjs="_next, _moveWeek(7); sensitive set in _load (here: disabled = sensitive false)"></button>
+        <button id="this-week" data-gtk="Gtk.Button" data-gjs="_buildWeekBar: local thisWeek">This week</button>
+      </div>
+      <div class="pages" id="pages" data-gtk="Adw.ViewStack" data-gjs="constructor: _pages, toolbar.set_content">
+      <div class="scroller" id="page-sessions" data-gtk="Gtk.ScrolledWindow" data-gjs="constructor: sessionsPage, the 'sessions' page">
         <div class="page" data-gtk="Gtk.Box (vertical)" data-gjs="constructor: page">
           <div class="form" id="form" data-gtk="Gtk.Box (vertical)" data-gjs="_form; _run sets form.sensitive (here: .insensitive)">
-            <div class="weekbar" data-gtk="Gtk.Box" data-gjs="_buildWeekBar">
-              <button id="prev" aria-label="Previous week" data-gtk="Gtk.Button (go-previous-symbolic)" data-gjs="_prev, _moveWeek(-7)">‹</button>
-              <span class="heading week-label" id="week-label" data-gtk="Gtk.Label (heading)" data-gjs="_weekLabel, set in _load"></span>
-              <button id="next" aria-label="Next week" data-gtk="Gtk.Button (go-next-symbolic)" data-gjs="_next, _moveWeek(7); sensitive set in _load (here: disabled = sensitive false)">›</button>
-              <button id="this-week" data-gtk="Gtk.Button" data-gjs="_buildWeekBar: local thisWeek">This week</button>
-            </div>
             <div class="strip" id="strip" data-gtk="Gtk.Box (homogeneous)" data-gjs="_strip, filled in _render"></div>
             <div class="sessions" id="sessions" data-gtk="Gtk.Box (vertical)" data-gjs="_list, filled in _render"></div>
             <section class="group" id="options" data-gtk="Adw.PreferencesGroup" data-gjs="_buildOptions"></section>
           </div>
           <div class="card log" id="log" hidden data-gtk="Gtk.ScrolledWindow (card)" data-gjs="_logBox, _buildLog"><pre id="log-text" data-gtk="Gtk.TextView (monospace)" data-gjs="_logView, _buildLog; _appendLog adds lines (the mock sets all lines at once)"></pre></div>
         </div>
+      </div>
+      <div class="tlpage" id="page-timeline" hidden data-gtk="Gtk.Stack" data-gjs="_buildTimelinePage: _tlStack, the 'timeline' page">
+        <div class="spinner-box" id="tl-loading" hidden data-gtk="Gtk.Spinner (32 px)" data-gjs="_buildTimelinePage: stack child 'loading', shown by _ensureTimeline while the command runs"><span class="spinner"></span></div>
+        <div class="webview" id="tl-view" hidden data-gtk="WebKit.WebView" data-gjs="_buildTimelinePage: _web, stack child 'view'; load_uri in _ensureTimeline; page by workflow-tracker timeline (spec 004), not drawn by the window"></div>
+        <div class="status" id="tl-error" hidden data-gtk="Adw.StatusPage" data-gjs="_buildTimelinePage: _tlError, stack child 'error'">
+          <span class="status-icon"></span>
+          <h2 class="status-title">Could not draw the timeline</h2>
+          <p class="status-desc" id="tl-error-text"></p>
+          <button class="pill" id="tl-retry" data-gtk="Gtk.Button (pill)" data-gjs="_buildTimelinePage: retry; clears _tlWeek and calls _ensureTimeline">Retry</button>
+        </div>
+      </div>
       </div>
       <footer class="bottombar" data-gtk="Adw.ToolbarView bottom bar" data-gjs="constructor: toolbar.add_bottom_bar">
         <button class="pill suggested-action" id="run" data-gtk="Gtk.Button (pill)" data-gjs="_button, _refreshButton, _run, _cancel"></button>
