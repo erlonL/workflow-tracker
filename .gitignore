@@ -7,3 +7,4 @@ site/decisions/*.lock
 /reports/
 
 .feega/
+node_modules/
