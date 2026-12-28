@@ -23,6 +23,8 @@ const usage = `usage:
   workflow-tracker sync
   workflow-tracker analyze [--since DATE] [--until DATE] [--model M] [--effort E]
                            [--synth-model M] [--synth-effort E] [--parallel N] [--all] [--no-workflow]
+                           [--session ID]... [--min-messages N] [--append]
+  workflow-tracker sessions [--since DATE] [--until DATE] [--min-messages N]
   workflow-tracker timeline [--since DATE] [--until DATE] [--gap DURATION] [--out FILE]
   workflow-tracker decisions [--dir DIR] [--publish]
   workflow-tracker decisions show|approve|reject|note|remeasure|close|list|verify|hash|readme|backfill|approve-existing ...
@@ -52,6 +54,8 @@ func main() {
 		err = runSync()
 	case cmd == "analyze":
 		err = runAnalyze(os.Args[2:])
+	case cmd == "sessions":
+		err = runSessions(os.Args[2:])
 	case cmd == "accept" && len(os.Args) > 2:
 		err = runAccept(os.Args[2], os.Args[3:])
 	case cmd == "timeline":
@@ -82,17 +86,27 @@ func runAnalyze(args []string) error {
 	parallel := fs.Int("parallel", 3, "number of claude runs at once for retros and sub-runs (1 runs one after another)")
 	all := fs.Bool("all", false, "also analyze sessions that an earlier run already covered")
 	noWorkflow := fs.Bool("no-workflow", false, "skip the workflow analysis (workflow.md)")
+	var sessions []string
+	fs.Func("session", "analyze only this session ID (repeatable; the window then comes from the sessions)", func(v string) error {
+		sessions = append(sessions, v)
+		return nil
+	})
+	minMessages := fs.Int("min-messages", analyze.DefaultMinMessages, "fewest user messages a session needs for a retro")
+	appendReport := fs.Bool("append", false, "extend the newest report with the new findings, keeping its suggestion numbers")
 	fs.Parse(args)
-	if fs.NArg() > 0 || *parallel < 1 {
+	if fs.NArg() > 0 || *parallel < 1 || *minMessages < 1 {
 		fs.Usage()
 		os.Exit(2)
 	}
 	opts := analyze.Options{
-		Session:    analyze.Model{Name: *model, Effort: *effort},
-		Synth:      analyze.Model{Name: *synthModel, Effort: *synthEffort},
-		Parallel:   *parallel,
-		All:        *all,
-		NoWorkflow: *noWorkflow,
+		Session:     analyze.Model{Name: *model, Effort: *effort},
+		Synth:       analyze.Model{Name: *synthModel, Effort: *synthEffort},
+		Parallel:    *parallel,
+		All:         *all,
+		NoWorkflow:  *noWorkflow,
+		Sessions:    sessions,
+		MinMessages: *minMessages,
+		Append:      *appendReport,
 	}
 	var err error
 	if opts.Since, err = parseDate(*since); err != nil {

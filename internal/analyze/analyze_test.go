@@ -30,7 +30,8 @@ var (
 // fakeClaude records each call in $FAKE_CLAUDE_LOG/NNN.{args,cwd,stdin}. The
 // outcome is chosen by substrings of the arguments: $FAKE_FAIL exits 3,
 // $FAKE_EMPTY prints whitespace, $FAKE_SLEEP sleeps. Otherwise it prints
-// $FAKE_STDOUT (default "fake output").
+// $FAKE_STDOUT (default "fake output"). It copies the file $FAKE_MARKER, if
+// set, to NNN.marker.
 const fakeClaude = `#!/bin/sh
 dir="$FAKE_CLAUDE_LOG"
 n=$(ls "$dir" | grep -c '\.args$')
@@ -38,6 +39,7 @@ f="$dir/$(printf %03d "$n")"
 printf '%s\0' "$@" > "$f.args"
 pwd > "$f.cwd"
 cat > "$f.stdin"
+[ -z "$FAKE_MARKER" ] || cp "$FAKE_MARKER" "$f.marker" 2>/dev/null
 all="$*"
 case "$all" in *"${FAKE_FAIL:-@@unset@@}"*) echo boom >&2; exit 3;; esac
 case "$all" in *"${FAKE_EMPTY:-@@unset@@}"*) printf '  \n'; exit 0;; esac

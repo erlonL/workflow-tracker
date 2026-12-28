@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -44,7 +45,21 @@ type Options struct {
 	All bool
 	// NoWorkflow skips the workflow step (spec 005).
 	NoWorkflow bool
+	// Sessions limits the run to these session IDs. The window then comes
+	// from the sessions unless Since or Until is set, and a session an earlier
+	// run covered is still left out unless All is set.
+	Sessions []string
+	// MinMessages is the fewest user messages a session needs for a retro.
+	// Zero means DefaultMinMessages.
+	MinMessages int
+	// Append makes the merge extend the newest earlier report instead of
+	// writing a new one from scratch: its suggestions keep their numbers.
+	Append bool
 }
+
+// DefaultMinMessages is the fewest user messages a session needs for a retro
+// (more than 3).
+const DefaultMinMessages = 4
 
 // Run statuses in run.json.
 const (
@@ -65,6 +80,8 @@ var (
 	subrunPrompt string
 	//go:embed prompts/merge.md
 	mergePrompt string
+	//go:embed prompts/merge_append.md
+	appendPrompt string
 )
 
 // citationRe matches record IDs: g-<id>, f-<id>, s-claude-<session-id>, with an
@@ -107,6 +124,8 @@ type runRecord struct {
 	Parallel int          `json:"parallel"`
 	Steps    []stepTiming `json:"steps"`
 	Covered  []coveredRef `json:"covered"`
+	// AppendedTo is the ID of the report that this run extended.
+	AppendedTo string `json:"appended_to,omitempty"`
 }
 
 // run holds the state of one analysis run.
@@ -121,6 +140,11 @@ type run struct {
 	parallel       int
 	all            bool
 	noWorkflow     bool
+	minMessages    int
+	only           map[string]bool // session IDs to analyze; nil means the window
+	prevID         string          // report that --append extends; empty if none
+	prevReport     string
+	appendedTo     string          // set once the merge used prevReport
 	covered        map[string]bool // "<session id> <key>" of earlier runs
 	mu             sync.Mutex      // guards steps
 	steps          []stepTiming
@@ -143,7 +167,14 @@ func Run(cfg config.Config, opts Options) error {
 	}
 	since := opts.Since.UTC()
 	if opts.Since.IsZero() {
-		since = defaultSince(cfg.ReportsDir(), until)
+		if len(opts.Sessions) > 0 {
+			var err error
+			if since, err = sessionsStart(cfg, opts.Sessions); err != nil {
+				return err
+			}
+		} else {
+			since = defaultSince(cfg.ReportsDir(), until)
+		}
 	}
 	if !since.Before(until) {
 		return fmt.Errorf("analyze: since %s is not before until %s", since.Format(time.RFC3339), until.Format(time.RFC3339))
@@ -160,14 +191,34 @@ func Run(cfg config.Config, opts Options) error {
 			return err
 		}
 	}
+	var prevID, prevReport string
+	if opts.Append {
+		prevID, prevReport = newestReport(cfg.ReportsDir())
+	}
 	dir := filepath.Join(cfg.ReportsDir(), now.Format(runIDLayout))
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return err
 	}
+	// The marker tells the top bar dot that an analysis is running. It holds
+	// the process ID, so a marker left by a crash is told apart from a live one.
+	marker := filepath.Join(cfg.DataDir, "analyzing")
+	if os.WriteFile(marker, []byte(strconv.Itoa(os.Getpid())), 0o600) == nil {
+		defer os.Remove(marker)
+	}
 
 	r := &run{cfg: cfg, st: st, now: now, since: since, until: until, dir: dir,
 		session: opts.Session, synth: opts.Synth, parallel: max(opts.Parallel, 1), all: opts.All, noWorkflow: opts.NoWorkflow,
+		minMessages: opts.MinMessages, prevID: prevID, prevReport: prevReport,
 		covered: coveredSessions(cfg.ReportsDir())}
+	if r.minMessages < 1 {
+		r.minMessages = DefaultMinMessages
+	}
+	if len(opts.Sessions) > 0 {
+		r.only = map[string]bool{}
+		for _, id := range opts.Sessions {
+			r.only[id] = true
+		}
+	}
 	started := time.Now()
 	status, err := r.do()
 	if err != nil {
@@ -184,7 +235,7 @@ func Run(cfg config.Config, opts Options) error {
 		covered = []coveredRef{}
 	}
 	rec := runRecord{Since: since.Format(time.RFC3339), Until: until.Format(time.RFC3339), Status: status, Errors: errs,
-		Seconds: time.Since(started).Seconds(), Parallel: r.parallel, Steps: steps, Covered: covered}
+		Seconds: time.Since(started).Seconds(), Parallel: r.parallel, Steps: steps, Covered: covered, AppendedTo: r.appendedTo}
 	b, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
 		return err
@@ -237,7 +288,18 @@ func (r *run) fail(step string, err error) {
 // analyzed, as "<session id> <key>". A failed run covers nothing.
 func coveredSessions(reportsDir string) map[string]bool {
 	out := map[string]bool{}
+	for k := range coveredRuns(reportsDir) {
+		out[k] = true
+	}
+	return out
+}
+
+// coveredRuns is coveredSessions with the ID of the earliest run that
+// covered each session.
+func coveredRuns(reportsDir string) map[string]string {
+	out := map[string]string{}
 	paths, _ := filepath.Glob(filepath.Join(reportsDir, "*", "run.json"))
+	sort.Strings(paths)
 	for _, p := range paths {
 		b, err := os.ReadFile(p)
 		if err != nil {
@@ -248,7 +310,10 @@ func coveredSessions(reportsDir string) map[string]bool {
 			continue
 		}
 		for _, c := range rec.Covered {
-			out[c.ID+" "+c.Key] = true
+			k := c.ID + " " + c.Key
+			if _, ok := out[k]; !ok {
+				out[k] = filepath.Base(filepath.Dir(p))
+			}
 		}
 	}
 	return out
@@ -303,11 +368,11 @@ func (r *run) each(n int, fn func(i int)) {
 	wg.Wait()
 }
 
-// retroState of a session with more than 3 user messages.
+// retroState of a session with enough user messages (see Options.MinMessages).
 type retroState int
 
 const (
-	retroNone retroState = iota // 3 or fewer user messages
+	retroNone retroState = iota // fewer user messages than the minimum
 	retroDone
 	retroPending
 	retroFailed
@@ -329,7 +394,11 @@ func (r *run) do() (string, error) {
 	var sessions []*session
 	skipped := 0
 	for _, s := range indexed {
-		if !(!s.End.Before(r.since) && s.Start.Before(r.until)) && !r.retryRetro(s) {
+		if r.only != nil {
+			if !r.only[s.ID] {
+				continue
+			}
+		} else if !(!s.End.Before(r.since) && s.Start.Before(r.until)) && !r.retryRetro(s) {
 			continue
 		}
 		// A session that an earlier run analyzed at this key has nothing new.
@@ -357,6 +426,10 @@ func (r *run) do() (string, error) {
 
 	if len(sessions)+len(gitCmds)+len(focus)+len(commits) == 0 {
 		msg := fmt.Sprintf("No activity between %s and %s.\n", r.since.Format(time.RFC3339), r.until.Format(time.RFC3339))
+		if r.prevReport != "" {
+			// Nothing to add: the report stays as it was.
+			msg, r.appendedTo = r.prevReport, r.prevID
+		}
 		if err := writeFile(filepath.Join(r.dir, "report.md"), msg); err != nil {
 			return "", err
 		}
@@ -486,19 +559,40 @@ func (r *run) do() (string, error) {
 
 	var report string
 	merged := false
+	known := b.ids
 	if findings == 0 {
 		report = "No findings: every sub-run failed.\n"
 		if withRecords == 0 {
 			report = "No findings: no bundle folder has records.\n"
 		}
+		if r.prevReport != "" {
+			report, r.appendedTo = r.prevReport, r.prevID
+		}
 	} else {
 		prompt := strings.NewReplacer("{{findings}}", findingsDir, "{{bundle}}", bundleDir).Replace(mergePrompt)
+		if r.prevReport != "" {
+			if err := writeFile(filepath.Join(bundleDir, "previous-report.md"), r.prevReport); err != nil {
+				return "", err
+			}
+			prompt += strings.ReplaceAll(appendPrompt, "{{bundle}}", bundleDir)
+			// The earlier report cites records of its own run.
+			known = map[string]bool{}
+			for id := range b.ids {
+				known[id] = true
+			}
+			for _, id := range citationRe.FindAllString(r.prevReport, -1) {
+				known[id] = true
+			}
+		}
 		out, err := r.exec("merge", r.synth, []string{findingsDir, bundleDir}, prompt)
 		if err != nil {
 			r.fail("merge", err)
 			report = fmt.Sprintf("The merge failed. Per-folder findings are in %s.\n", findingsDir)
 		} else {
 			report, merged = out, true
+			if r.prevReport != "" {
+				r.appendedTo = r.prevID
+			}
 		}
 	}
 
@@ -510,7 +604,7 @@ func (r *run) do() (string, error) {
 			fmt.Fprintf(&sb, "- %s: %s\n", e.Step, e.Error)
 		}
 	}
-	if miss := unmatched(report, b.ids); len(miss) > 0 {
+	if miss := unmatched(report, known); len(miss) > 0 {
 		sb.WriteString("\n## Unmatched citations\n\n")
 		for _, id := range miss {
 			fmt.Fprintf(&sb, "- %s\n", id)
@@ -532,15 +626,15 @@ func (r *run) statusWithReport() string {
 	return StatusOK
 }
 
-// retros makes a retro for each finished session with more than 3 user
-// messages that has none for its current archive size.
+// retros makes a retro for each finished session with enough user messages
+// that has none for its current archive size.
 func (r *run) retros(sessions []*session) {
 	// Build every candidate's events first: the slow-tool baseline is the
 	// p90 over all of them.
 	events := map[*session][]transcripts.Event{}
 	var logs [][]transcripts.Event
 	for _, s := range sessions {
-		if s.UserMessages <= 3 {
+		if s.UserMessages < r.minMessages {
 			continue
 		}
 		if evs, _, err := transcripts.BuildEvents(s.Path); err == nil {
@@ -552,7 +646,7 @@ func (r *run) retros(sessions []*session) {
 
 	var jobs []*retroJob
 	for _, s := range sessions {
-		if s.UserMessages <= 3 {
+		if s.UserMessages < r.minMessages {
 			continue
 		}
 		fi, err := os.Stat(s.Path)
@@ -636,7 +730,7 @@ type retroJob struct {
 // failed in an earlier run. Such sessions are retried and, once they have a
 // retro, join the sub-runs.
 func (r *run) retryRetro(s transcripts.IndexedSession) bool {
-	if s.UserMessages <= 3 || !s.End.Before(r.since) || s.End.Before(r.since.AddDate(0, 0, -7)) {
+	if r.only != nil || s.UserMessages < r.minMessages || !s.End.Before(r.since) || s.End.Before(r.since.AddDate(0, 0, -7)) {
 		return false
 	}
 	path, err := r.retroFile(s)
@@ -743,4 +837,48 @@ func appendFile(path, s string) error {
 func isDir(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
+}
+
+// newestReport returns the ID and text of the newest report under reportsDir,
+// without the sections that a run appends to it (failed steps, unmatched
+// citations). The text is empty when there is no report. Run IDs sort by time.
+func newestReport(reportsDir string) (id, text string) {
+	paths, _ := filepath.Glob(filepath.Join(reportsDir, "*", "report.md"))
+	sort.Strings(paths)
+	if len(paths) == 0 {
+		return "", ""
+	}
+	p := paths[len(paths)-1]
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return "", ""
+	}
+	text = string(b)
+	for _, h := range []string{"\n## Failed steps\n", "\n## Unmatched citations\n"} {
+		if i := strings.Index(text, h); i >= 0 {
+			text = text[:i]
+		}
+	}
+	return filepath.Base(filepath.Dir(p)), strings.TrimRight(text, "\n") + "\n"
+}
+
+// sessionsStart returns the earliest start of the named sessions. It is an
+// error when one is not in the transcript archive.
+func sessionsStart(cfg config.Config, ids []string) (time.Time, error) {
+	indexed, _ := transcripts.Index(cfg.TranscriptsDir(), cfg.CodeRoot)
+	byID := map[string]transcripts.IndexedSession{}
+	for _, s := range indexed {
+		byID[s.ID] = s
+	}
+	var start time.Time
+	for _, id := range ids {
+		s, ok := byID[id]
+		if !ok {
+			return time.Time{}, fmt.Errorf("analyze: no session %q in %s", id, cfg.TranscriptsDir())
+		}
+		if start.IsZero() || s.Start.Before(start) {
+			start = s.Start
+		}
+	}
+	return start.UTC(), nil
 }

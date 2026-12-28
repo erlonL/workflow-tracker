@@ -114,7 +114,7 @@ func (b *bundle) add(r *run, sessions []*session, gitCmds []store.GitCommand, fo
 			continue
 		}
 		id := "s-" + s.Tool + "-" + s.ID
-		retro := "no retro (3 or fewer user messages)"
+		retro := fmt.Sprintf("no retro (%d or fewer user messages)", r.minMessages-1)
 		if s.retro == retroDone {
 			retro = "retro " + s.retroPath
 		}
