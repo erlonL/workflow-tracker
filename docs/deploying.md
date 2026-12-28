@@ -14,7 +14,7 @@ The tracker has two outputs: the public site and the local install. Neither need
 
 Rollback: revert the commit and push. Pages redeploys the previous content.
 
-In `site/`, `npm run dev` previews the site and `npm run record` regenerates the README animation.
+In `site/`, `npm run dev` previews the site and `npm run record` regenerates the README animation. `npm run record -- --vertical` writes the 9:16 video, `assets/readme/timeline-9x16.mp4`, and leaves the README files alone.
 
 ## Decision metrics
 
