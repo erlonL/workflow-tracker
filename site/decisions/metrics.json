@@ -6,8 +6,8 @@
         "total": 77
       },
       "after": {
-        "followed": 151,
-        "total": 151
+        "followed": 154,
+        "total": 154
       },
       "days": [
         {
@@ -74,12 +74,17 @@
           "date": "2026-12-23",
           "followed": 9,
           "total": 9
+        },
+        {
+          "date": "2026-12-24",
+          "followed": 3,
+          "total": 3
         }
       ],
       "gain": {
         "kind": "retries",
         "n": {
-          "commits": 120,
+          "commits": 125,
           "rejected": 12
         }
       }
@@ -101,8 +106,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 740,
-        "total": 740
+        "followed": 767,
+        "total": 767
       },
       "days": [
         {
@@ -159,6 +164,11 @@
           "date": "2026-12-23",
           "followed": 40,
           "total": 40
+        },
+        {
+          "date": "2026-12-24",
+          "followed": 27,
+          "total": 27
         }
       ]
     },
@@ -168,8 +178,8 @@
         "total": 49
       },
       "after": {
-        "followed": 260,
-        "total": 260
+        "followed": 264,
+        "total": 264
       },
       "days": [
         {
@@ -236,6 +246,11 @@
           "date": "2026-12-23",
           "followed": 29,
           "total": 29
+        },
+        {
+          "date": "2026-12-24",
+          "followed": 4,
+          "total": 4
         }
       ]
     },
@@ -299,7 +314,7 @@
       },
       "after": {
         "followed": 1,
-        "total": 5
+        "total": 6
       },
       "days": [
         {
@@ -311,23 +326,28 @@
           "date": "2026-12-23",
           "followed": 0,
           "total": 2
+        },
+        {
+          "date": "2026-12-24",
+          "followed": 0,
+          "total": 1
         }
       ],
       "gain": {
         "kind": "shipping",
         "n": {
-          "callsAfter": 9,
+          "callsAfter": 7,
           "callsBefore": 5,
-          "failAfter": 1,
+          "failAfter": 2,
           "failBefore": 5,
-          "nAfter": 5,
+          "nAfter": 6,
           "nBefore": 19
         },
         "verdict": "few"
       },
       "skill": {
-        "uses": 2,
-        "tokens": 19050
+        "uses": 3,
+        "tokens": 25709
       }
     },
     "site-copy-figures-and-fixes": {
@@ -391,7 +411,7 @@
     "verify-before-done": {
       "before": {
         "followed": 32,
-        "total": 60
+        "total": 62
       },
       "after": {
         "followed": 47,
@@ -442,10 +462,10 @@
       "gain": {
         "kind": "tokens",
         "n": {
-          "nWith": 263,
-          "nWithout": 237,
+          "nWith": 265,
+          "nWithout": 259,
           "with": 15179,
-          "without": 15820
+          "without": 15169
         },
         "verdict": "chance"
       }
@@ -462,5 +482,5 @@
       "days": []
     }
   },
-  "measured": "2026-12-24"
+  "measured": "2026-12-28"
 }
