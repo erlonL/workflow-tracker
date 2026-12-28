@@ -68,6 +68,7 @@ Focus events join a block only when they carry a project. Focus without a projec
 - The duration of a collapsed idle span is written in its own row above the hour labels.
 - A second view reduces each block to one bar. A table lists every block with its counts and record IDs, and the number of blocks at gaps of 10 minutes to 2 hours is shown, so the gap can be chosen from the page.
 - Hovering an element shows its record ID, time and, for commits, the subject.
+- The solid activity runs of a session carry its record ID in `data-session`, so a viewer that embeds the page ([spec 006](./006-analyze-window.md)) can make the visible part of a branch clickable. `data-id` stays once per record.
 
 ### Command
 

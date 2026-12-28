@@ -118,6 +118,17 @@ func TestRender(t *testing.T) {
 			t.Errorf("%s drawn %d times, want once", e.ID, n)
 		}
 	}
+	// Each solid run of a session carries the session ID in data-session, so
+	// a viewer that embeds the page can make the visible part clickable. It is
+	// not data-id, which stays unique per record.
+	for _, e := range fixture() {
+		if e.Kind != Session {
+			continue
+		}
+		if n := strings.Count(out, `class="run" data-session="`+e.ID+`"`); n < 1 {
+			t.Errorf("%s has no run line with data-session", e.ID)
+		}
+	}
 	if strings.Contains(out, "http") {
 		t.Error("output references http")
 	}

@@ -223,7 +223,7 @@ func Render(w io.Writer, d Data, gap time.Duration) error {
 			// Activity runs are solid; the rest of the branch is idle.
 			for _, r := range e.Spans(gap) {
 				a, b := ax.x(r[0]), ax.x(r[1])
-				fmt.Fprintf(&svg, `<line class="run" stroke="%s" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f">%s</line>`, c, a, max(b, a+2), ty, ty, tip)
+				fmt.Fprintf(&svg, `<line class="run" data-session="%s" stroke="%s" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f">%s</line>`, esc(e.ID), c, a, max(b, a+2), ty, ty, tip)
 			}
 		case Commit:
 			fmt.Fprintf(&svg, `<circle class="commit" data-id="%s" cx="%.1f" cy="%.1f" r="4.5" stroke="%s">%s</circle>`, esc(e.ID), x1, ly, c, tip)
