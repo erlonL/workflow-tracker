@@ -6,7 +6,6 @@
 // extensions on the lock screen, so locked time shows up as a stop/start gap.
 
 import GLib from 'gi://GLib';
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -14,6 +13,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 Gio._promisify(Gio.File.prototype, 'append_to_async');
 Gio._promisify(Gio.OutputStream.prototype, 'write_bytes_async');
@@ -24,6 +24,7 @@ const ICON_OK = 'media-record-symbolic';
 const ICON_FAILED = 'dialog-warning-symbolic';
 const COLOR_SYNCING = '#3584e4'; // blue while a sync runs
 const COLOR_REPORT = '#33d17a'; // green while there is an unseen analysis
+const COLOR_ANALYZING = '#ff7800'; // amber while an analysis runs
 const SYNC_STALE_SECONDS = 600; // ignore a leftover "syncing" marker after this
 const POLL_SECONDS = 60;
 
@@ -76,6 +77,22 @@ function isSyncing() {
     }
 }
 
+// True while "workflow-tracker analyze" runs. The marker holds its process ID,
+// which tells a live run from a marker that a crash left behind.
+function isAnalyzing() {
+    const pid = parseInt(readText(dataPath('analyzing')), 10);
+    return pid > 0 && GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS);
+}
+
+// "Dec 28 07:24" for a run ID such as 20261228T072433Z (UTC), in local time.
+function runLabel(id) {
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(id ?? '');
+    if (!m)
+        return id ?? '';
+    const dt = GLib.DateTime.new_utc(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6])?.to_local();
+    return dt ? dt.format('%b %-d %H:%M') : id;
+}
+
 function readText(path) {
     try {
         const [ok, bytes] = Gio.File.new_for_path(path).load_contents(null);
@@ -122,11 +139,16 @@ export default class WorkflowTrackerExtension extends Extension {
         ]));
 
         this._failed = false;
-        this._indicator = new PanelMenu.Button(0.0, this.metadata.name, true);
-        this._clickId = this._indicator.connect('button-press-event', () => {
-            this._openReport();
-            return Clutter.EVENT_STOP;
-        });
+        this._indicator = new PanelMenu.Button(0.0, this.metadata.name, false);
+        this._openItem = new PopupMenu.PopupMenuItem('Open latest report');
+        this._openItem.connect('activate', () => this._openReport());
+        this._indicator.menu.addMenuItem(this._openItem);
+        this._analyzeItem = new PopupMenu.PopupMenuItem('Analyze…');
+        this._analyzeItem.connect('activate', () => this._openAnalyzeWindow());
+        this._indicator.menu.addMenuItem(this._analyzeItem);
+        this._statusItem = new PopupMenu.PopupMenuItem('', {reactive: false});
+        this._indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._indicator.menu.addMenuItem(this._statusItem);
         this._icon = new St.Icon({
             icon_name: ICON_OK,
             style_class: 'system-status-icon',
@@ -179,8 +201,10 @@ export default class WorkflowTrackerExtension extends Extension {
         this._pollId = null;
         this._monitor = null;
         this._monitorId = null;
-        this._clickId = null;
         this._indicator = null;
+        this._openItem = null;
+        this._analyzeItem = null;
+        this._statusItem = null;
         this._icon = null;
         this._file = null;
         this._lastAppId = null;
@@ -199,20 +223,41 @@ export default class WorkflowTrackerExtension extends Extension {
         });
     }
 
-    // Warning icon if the last write failed; else blue while syncing, green
-    // while an analysis is unseen, white otherwise.
+    // Warning icon if the last write failed; else amber while an analysis
+    // runs, blue while syncing, green while an analysis is unseen, white
+    // otherwise.
     _refresh() {
         if (!this._icon)
             return;
         this._icon.icon_name = this._failed ? ICON_FAILED : ICON_OK;
+        const analyzing = isAnalyzing();
         let color = '';
         if (!this._failed) {
-            if (isSyncing())
+            if (analyzing)
+                color = COLOR_ANALYZING;
+            else if (isSyncing())
                 color = COLOR_SYNCING;
             else if (this._unseenReport())
                 color = COLOR_REPORT;
         }
         this._icon.style = color ? `color: ${color};` : '';
+
+        const id = newestReportId();
+        this._openItem.setSensitive(id !== null);
+        this._statusItem.label.text = analyzing ? 'Analyzing…'
+            : id === null ? 'No report yet' : `Latest report: ${runLabel(id)}`;
+    }
+
+    // Starts the window that runs an analysis now. A second start only brings
+    // the open window forward: the application ID allows one instance.
+    _openAnalyzeWindow() {
+        try {
+            Gio.Subprocess.new(
+                ['gjs', '-m', GLib.build_filenamev([this.path, 'analyze-window.js'])],
+                Gio.SubprocessFlags.NONE);
+        } catch (e) {
+            console.warn(`workflow-tracker: open analyze window failed: ${e.message}`);
+        }
     }
 
     _unseenReport() {
