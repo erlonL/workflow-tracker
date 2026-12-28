@@ -40,7 +40,7 @@ The author selected **daily analysis plus on-demand runs** from the options belo
 
 ## Result Review Decision
 
-The author selected **Markdown reports** from the options below, for review in an editor or Obsidian. A local browser dashboard and a dedicated desktop review window were not selected; no further rejection rationale was supplied. This does not change the selected GNOME panel indicator or browser-capture transport. Output location, evidence-link conventions, feedback, and on-demand job controls remain to be specified.
+The author selected **Markdown reports** from the options below, for review in an editor or Obsidian. A local browser dashboard and a dedicated desktop review window were not selected; no further rejection rationale was supplied. This does not change the selected GNOME panel indicator or browser-capture transport. Output location, evidence-link conventions and feedback remain to be specified. On-demand job controls are in [spec 006](../../specs/006-analyze-window.md): a native window that starts analyses, not one that reviews results.
 
 | Option | Mechanism | Trade-offs | Conditions under which it fails |
 | --- | --- | --- | --- |

@@ -10,6 +10,7 @@ The design began in a drafting session on 2026-12-08 and went through two review
 | Which runner is supported (Claude Code only) and why | Spec 002, Alternatives Considered; [MVP verification](research/mvp-verification.md) |
 | Which sessions are archived, and the SQLite driver | Spec 002, Capture and Detailed Implementation Plan |
 | How decisions are staged, approved and published | [Spec 003](../specs/003-decision-workflow-temporal.md) |
+| How an analysis is started from the top bar, and how a run is added to the newest report | [Spec 006](../specs/006-analyze-window.md) |
 
 Open work is tracked as GitHub issues, grouped by milestone.
 
