@@ -188,8 +188,8 @@
         "total": 49
       },
       "after": {
-        "followed": 275,
-        "total": 275
+        "followed": 276,
+        "total": 276
       },
       "days": [
         {
@@ -266,6 +266,11 @@
           "date": "2026-12-28",
           "followed": 11,
           "total": 11
+        },
+        {
+          "date": "2026-12-29",
+          "followed": 1,
+          "total": 1
         }
       ]
     },
@@ -426,11 +431,11 @@
       "gain": {
         "kind": "models",
         "n": {
-          "cheaper": 6237294,
+          "cheaper": 6254897,
           "costlier": 0,
           "helpersBefore": 0,
           "sessionsBefore": 2,
-          "total": 11510796
+          "total": 11528399
         }
       }
     },
@@ -494,9 +499,9 @@
         "kind": "tokens",
         "n": {
           "nWith": 269,
-          "nWithout": 286,
+          "nWithout": 288,
           "with": 16446,
-          "without": 13945
+          "without": 14321
         },
         "verdict": "chance"
       }
@@ -513,5 +518,5 @@
       "days": []
     }
   },
-  "measured": "2026-12-28"
+  "measured": "2026-12-30"
 }

@@ -18,7 +18,7 @@
 | Biggest change | [Screenshot every UI edit before calling it done](https://erlonl.github.io/workflow-tracker/en/decisions/#screenshot-after-ui-edits) | Followed 14 of 16 times; 7 of 47 before. Skill used 28 times |
 | Latest skill | [One ship skill from branch check to CI watch](https://erlonl.github.io/workflow-tracker/en/decisions/#ship-skill-for-branch-to-pr) | Followed 1 of 6 times, too few to tell. Skill used 4 times |
 
-<sub>Updated at 2026-12-28</sub>
+<sub>Updated at 2026-12-30</sub>
 <!-- decisions:end -->
 
 ## How it works
