@@ -111,8 +111,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 789,
-        "total": 789
+        "followed": 797,
+        "total": 797
       },
       "days": [
         {
@@ -179,6 +179,11 @@
           "date": "2026-12-28",
           "followed": 22,
           "total": 22
+        },
+        {
+          "date": "2026-12-30",
+          "followed": 8,
+          "total": 8
         }
       ]
     },
@@ -188,8 +193,8 @@
         "total": 49
       },
       "after": {
-        "followed": 276,
-        "total": 276
+        "followed": 280,
+        "total": 280
       },
       "days": [
         {
@@ -271,6 +276,11 @@
           "date": "2026-12-29",
           "followed": 1,
           "total": 1
+        },
+        {
+          "date": "2026-12-30",
+          "followed": 4,
+          "total": 4
         }
       ]
     },
@@ -280,8 +290,8 @@
         "total": 47
       },
       "after": {
-        "followed": 14,
-        "total": 16
+        "followed": 15,
+        "total": 17
       },
       "days": [
         {
@@ -303,6 +313,11 @@
           "date": "2026-12-28",
           "followed": 0,
           "total": 1
+        },
+        {
+          "date": "2026-12-30",
+          "followed": 1,
+          "total": 1
         }
       ],
       "gain": {
@@ -310,12 +325,11 @@
         "n": {
           "failAfter": 9,
           "failBefore": 15,
-          "nAfter": 47,
+          "nAfter": 51,
           "nBefore": 32,
-          "secAfter": 19,
+          "secAfter": 18,
           "secBefore": 48
-        },
-        "verdict": "chance"
+        }
       },
       "skill": {
         "uses": 28,
@@ -445,8 +459,8 @@
         "total": 67
       },
       "after": {
-        "followed": 50,
-        "total": 67
+        "followed": 51,
+        "total": 68
       },
       "days": [
         {
@@ -493,14 +507,19 @@
           "date": "2026-12-28",
           "followed": 3,
           "total": 4
+        },
+        {
+          "date": "2026-12-30",
+          "followed": 1,
+          "total": 1
         }
       ],
       "gain": {
         "kind": "tokens",
         "n": {
-          "nWith": 269,
-          "nWithout": 288,
-          "with": 16446,
+          "nWith": 283,
+          "nWithout": 292,
+          "with": 14753,
           "without": 14321
         },
         "verdict": "chance"
@@ -518,5 +537,5 @@
       "days": []
     }
   },
-  "measured": "2026-12-30"
+  "measured": "2026-12-31"
 }
