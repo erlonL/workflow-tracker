@@ -3,11 +3,11 @@
     "commit-rules": {
       "before": {
         "followed": 9,
-        "total": 77
+        "total": 72
       },
       "after": {
-        "followed": 162,
-        "total": 162
+        "followed": 201,
+        "total": 206
       },
       "days": [
         {
@@ -84,13 +84,18 @@
           "date": "2026-12-28",
           "followed": 8,
           "total": 8
+        },
+        {
+          "date": "2026-12-31",
+          "followed": 39,
+          "total": 44
         }
       ],
       "gain": {
         "kind": "retries",
         "n": {
-          "commits": 127,
-          "rejected": 12
+          "commits": 154,
+          "rejected": 15
         }
       }
     },
@@ -111,8 +116,8 @@
         "total": 11241
       },
       "after": {
-        "followed": 797,
-        "total": 797
+        "followed": 1044,
+        "total": 1044
       },
       "days": [
         {
@@ -184,6 +189,11 @@
           "date": "2026-12-30",
           "followed": 8,
           "total": 8
+        },
+        {
+          "date": "2026-12-31",
+          "followed": 247,
+          "total": 247
         }
       ]
     },
@@ -193,8 +203,8 @@
         "total": 49
       },
       "after": {
-        "followed": 280,
-        "total": 280
+        "followed": 320,
+        "total": 320
       },
       "days": [
         {
@@ -281,6 +291,11 @@
           "date": "2026-12-30",
           "followed": 4,
           "total": 4
+        },
+        {
+          "date": "2026-12-31",
+          "followed": 40,
+          "total": 40
         }
       ]
     },
@@ -291,7 +306,7 @@
       },
       "after": {
         "followed": 15,
-        "total": 17
+        "total": 28
       },
       "days": [
         {
@@ -318,6 +333,11 @@
           "date": "2026-12-30",
           "followed": 1,
           "total": 1
+        },
+        {
+          "date": "2026-12-31",
+          "followed": 0,
+          "total": 11
         }
       ],
       "gain": {
@@ -325,7 +345,7 @@
         "n": {
           "failAfter": 9,
           "failBefore": 15,
-          "nAfter": 51,
+          "nAfter": 53,
           "nBefore": 32,
           "secAfter": 18,
           "secBefore": 48
@@ -353,8 +373,8 @@
         "total": 19
       },
       "after": {
-        "followed": 1,
-        "total": 6
+        "followed": 2,
+        "total": 11
       },
       "days": [
         {
@@ -371,23 +391,28 @@
           "date": "2026-12-24",
           "followed": 0,
           "total": 1
+        },
+        {
+          "date": "2026-12-31",
+          "followed": 1,
+          "total": 5
         }
       ],
       "gain": {
         "kind": "shipping",
         "n": {
-          "callsAfter": 7,
+          "callsAfter": 9,
           "callsBefore": 5,
-          "failAfter": 2,
+          "failAfter": 4,
           "failBefore": 5,
-          "nAfter": 6,
+          "nAfter": 11,
           "nBefore": 19
         },
-        "verdict": "few"
+        "verdict": "chance"
       },
       "skill": {
-        "uses": 4,
-        "tokens": 46018
+        "uses": 5,
+        "tokens": 58117
       }
     },
     "site-copy-figures-and-fixes": {
@@ -445,22 +470,22 @@
       "gain": {
         "kind": "models",
         "n": {
-          "cheaper": 6254897,
+          "cheaper": 6300031,
           "costlier": 0,
           "helpersBefore": 0,
           "sessionsBefore": 2,
-          "total": 11528399
+          "total": 11573533
         }
       }
     },
     "verify-before-done": {
       "before": {
-        "followed": 33,
-        "total": 67
+        "followed": 42,
+        "total": 78
       },
       "after": {
-        "followed": 51,
-        "total": 68
+        "followed": 58,
+        "total": 76
       },
       "days": [
         {
@@ -512,15 +537,20 @@
           "date": "2026-12-30",
           "followed": 1,
           "total": 1
+        },
+        {
+          "date": "2026-12-31",
+          "followed": 7,
+          "total": 8
         }
       ],
       "gain": {
         "kind": "tokens",
         "n": {
-          "nWith": 283,
-          "nWithout": 292,
-          "with": 14753,
-          "without": 14321
+          "nWith": 362,
+          "nWithout": 344,
+          "with": 12880,
+          "without": 11551
         },
         "verdict": "chance"
       }
@@ -537,5 +567,5 @@
       "days": []
     }
   },
-  "measured": "2026-12-31"
+  "measured": "2027-01-01"
 }
