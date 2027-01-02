@@ -203,8 +203,8 @@
         "total": 49
       },
       "after": {
-        "followed": 320,
-        "total": 320
+        "followed": 321,
+        "total": 321
       },
       "days": [
         {
@@ -296,6 +296,11 @@
           "date": "2026-12-31",
           "followed": 40,
           "total": 40
+        },
+        {
+          "date": "2027-01-01",
+          "followed": 1,
+          "total": 1
         }
       ]
     },
@@ -547,9 +552,9 @@
       "gain": {
         "kind": "tokens",
         "n": {
-          "nWith": 362,
+          "nWith": 363,
           "nWithout": 344,
-          "with": 12880,
+          "with": 12883,
           "without": 11551
         },
         "verdict": "chance"
